@@ -215,3 +215,14 @@ PostgreSQL migration execution is **BLOCKED** because no `DATABASE_URL` or Postg
 ### Commercial classification
 
 **DEVELOPMENT READY** — the repository now has a server-backed foundation and initial tenant/security controls, but is not pilot ready until PostgreSQL is connected, remaining CRUD flows are completed, and live end-to-end QA passes.
+
+
+## Additional verified work — 2026-12-16
+
+- Added an owner-only business profile PATCH endpoint.
+- Connected the business profile editor to the API; edits are staged locally and saved explicitly rather than sending a request on every keystroke.
+- Manager access to owner-only profile changes is rejected by the API.
+- Added two profile authorization/update regression tests.
+- Latest test suite now contains 18 Vitest/Supertest tests.
+- GitHub Actions run #77 passed TypeScript validation, all tests, and the Vite production build for commit `427059e298ae0da3f2d1662fa8dced64fe08243a`.
+- The latest audit-report update and PR description must be checked against their own subsequent CI run before release.
