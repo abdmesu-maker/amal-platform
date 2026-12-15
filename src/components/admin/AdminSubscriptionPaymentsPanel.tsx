@@ -36,7 +36,7 @@ export const AdminSubscriptionPaymentsPanel: React.FC = () => {
     try {
       const response = await fetch(`/api/admin/subscription-payments/${encodeURIComponent(id)}/review`, {
         method: 'PATCH', credentials: 'include', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ decision, verificationNote }),
+        body: JSON.stringify({ decision, verificationNote, ...(decision === 'verify' ? { independentlyVerified: true } : {}) }),
       });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body.error || 'Unable to review payment');
