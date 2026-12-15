@@ -306,6 +306,44 @@ export function createApp(pool: pg.Pool) {
     if (!parsed.success) return res.status(400).json({ error: 'Invalid email' });
 
     const email = parsed.data.email.trim().toLowerCase();
+    const sourceIp = req.ip || req.socket.remoteAddress || 'unknown';
+    const emailIpHash = hashLoginIdentifier('password-reset-email-ip:' + email + ':' + sourceIp);
+    const ipHash = hashLoginIdentifier('password-reset-ip:' + sourceIp);
+    const throttle = await req.db!.query(
+      'SELECT identifier_hash FROM login_attempt_limits WHERE identifier_hash=ANY($1::varchar[]) AND locked_until>now()',
+      [[emailIpHash, ipHash]],
+    );
+    if (throttle.rows[0]) {
+      res.setHeader('Retry-After', '900');
+      return res.status(429).json({ error: 'Too many password reset requests. Please try again later.' });
+    }
+
+    for (const [attemptKey, maximumAttempts] of [[emailIpHash, 5], [ipHash, 30]] as const) {
+      await req.db!.query(
+        `INSERT INTO login_attempt_limits(identifier_hash,max_attempts,failed_attempts,window_started_at)
+         VALUES($1,$2,1,now())
+         ON CONFLICT(identifier_hash) DO UPDATE SET
+           failed_attempts = CASE
+             WHEN login_attempt_limits.window_started_at <= now()-interval '15 minutes' THEN 1
+             ELSE login_attempt_limits.failed_attempts+1
+           END,
+           window_started_at = CASE
+             WHEN login_attempt_limits.window_started_at <= now()-interval '15 minutes' THEN now()
+             ELSE login_attempt_limits.window_started_at
+           END,
+           locked_until = CASE
+             WHEN (CASE
+               WHEN login_attempt_limits.window_started_at <= now()-interval '15 minutes' THEN 1
+               ELSE login_attempt_limits.failed_attempts+1
+             END) >= login_attempt_limits.max_attempts THEN now()+interval '15 minutes'
+             ELSE NULL
+           END,
+           max_attempts = EXCLUDED.max_attempts,
+           updated_at = now()`,
+        [attemptKey, maximumAttempts],
+      );
+    }
+
     const result = await req.db!.query('SELECT id FROM users WHERE lower(email)=lower($1)', [email]);
     const emailApiKey = process.env.RESET_EMAIL_API_KEY;
     const emailFrom = process.env.RESET_EMAIL_FROM;
