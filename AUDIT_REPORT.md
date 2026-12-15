@@ -1,0 +1,176 @@
+# AMAL Platform — Original Repository Audit
+
+**Audit date:** 2026-12-15
+**Repository:** abdmesu-maker/amal-platform
+**Branch:** feature/autonomous-commercial-readiness
+**Baseline commit:** 83160cf
+
+## Executive assessment
+
+The repository is a single-page React/Vite UI prototype. It does not contain a backend, database schema, migrations, persistent API, or authentication system. The browser `role` state, mock arrays, and `localStorage` records are the authoritative implementation. This is **NOT READY** for business, customer, or administrative use.
+
+The next implementation step is to establish a real server and PostgreSQL-backed MVP, preserving the existing AMAL visual identity and dashboards.
+
+## Architecture before changes
+
+- React 19 + TypeScript SPA with Vite.
+- Tailwind CSS 4 integration.
+- React context as the only application state store.
+- `localStorage` as the persisted data store for businesses, categories, products, tickets, audit logs, and favorites.
+- No router package or URL routing; experience is selected with `role` state.
+- No Express application in source despite Express being declared.
+- Static in-browser QR SVG generation.
+- Mock Unsplash and Mixkit image/video URLs.
+- No tests, migrations, seed tooling, or API documentation.
+
+## Repository inventory
+
+| File | Purpose |
+|---|---|
+| `src/App.tsx` | Root role switch |
+| `src/context/AppContext.tsx` | Browser-local state and all mutation logic |
+| `src/mockData.ts` | Hardcoded demo businesses, menus, tickets, and logs |
+| `src/types.ts` | Frontend domain interfaces |
+| `src/components/landing/PlatformLanding.tsx` | Public landing and demo registration |
+| `src/components/common/Header.tsx` | Brand, language UI, and role switcher |
+| `src/components/business/BusinessDashboard.tsx` | Owner menu/profile/QR UI |
+| `src/components/customer/PublicMenuView.tsx` | Public menu UI |
+| `src/components/admin/SuperAdminDashboard.tsx` | Admin UI |
+| `src/index.css` | Tailwind entry point |
+| `index.html` | SPA shell and metadata |
+| `vite.config.ts` | Vite/Tailwind configuration |
+| `package.json` | Frontend dependencies and scripts |
+| `.env.example` | Placeholder Gemini/APP_URL values |
+
+## Baseline validation
+
+- TypeScript lint: **BLOCKED** — dependencies were not installed; `tsc: not found`.
+- Production build: **BLOCKED** — dependencies were not installed; `vite: not found`.
+- Dependency installation: **BLOCKED** — npm reported an esbuild/Vite peer dependency conflict.
+- Automated tests: **MISSING**.
+
+## Feature classification
+
+| Area | Classification | Evidence |
+|---|---|---|
+| Public website UI | PARTIAL | Implemented UI but no real routes or server rendering |
+| Business registration UI | MOCK | Writes demo business to browser `localStorage` |
+| Login/logout | MISSING | No credentials or sessions |
+| Super Admin access | MOCK | Any visitor can choose Super Admin in the role switcher |
+| Business owner access | MOCK | Any visitor can open any business dashboard |
+| Business ownership | MISSING | No users or membership relationship |
+| Tenant isolation | MISSING | All data is global in browser state |
+| PostgreSQL | MISSING | No database package, schema, or connection |
+| API endpoints | MISSING | No source API/server implementation |
+| Public menu routing | PARTIAL | Public menu exists only in React state and ignores `/m/:slug` |
+| Unknown slug handling | MISSING | It silently falls back to the first business |
+| Menu CRUD | MOCK | Browser-only mutations |
+| Category CRUD | MOCK | Browser-only mutations |
+| Product availability | MOCK | Browser-only mutation |
+| QR value | PARTIAL | Generates a real SVG encoding a hardcoded public URL shape |
+| QR PNG/SVG download | PARTIAL | SVG is visible, but no download implementation was found |
+| Multilingual menu | PARTIAL | English, Amharic, and Oromo fields exist; interface text is only partially centralized |
+| WhatsApp ordering | PARTIAL | Static WhatsApp link exists, no prepared cart/message workflow |
+| Premium cart/orders | MISSING | No cart or order model |
+| Subscription access enforcement | MISSING | Subscription state is browser data and no backend checks it |
+| Manual AMAL payment verification | MISSING | No payment record model or verification workflow |
+| Support tickets | MOCK | Browser-only state |
+| Audit logs | MOCK | Browser-generated records |
+| Platform statistics | MOCK | Hardcoded and locally calculated demo values |
+| Password reset | MISSING | Not implemented |
+| File uploads | MISSING | Only external image/video URLs |
+| Accessibility | PARTIAL | Semantic controls exist but no accessibility audit or consistent dialogs/labels |
+| SEO/public metadata | PARTIAL | Static homepage metadata only; no route-specific metadata |
+| Tests | MISSING | No test files or test runner |
+| Backup strategy | MISSING | No database or runbook |
+
+## Critical defects
+
+1. **Authentication bypass:** `setRole('admin')` and `setRole('business')` expose protected experiences with no credentials or server verification.
+2. **Cross-tenant access:** The business selector exposes every browser-local business; no membership or ownership check exists.
+3. **Browser-authoritative database:** Editing `localStorage` changes all menu and admin data; data is neither validated nor server-authoritative.
+4. **Demo fallback:** `PublicMenuView` resolves unknown IDs with `businesses[0]`, violating required slug behavior.
+5. **Unverified public API surface:** No public/private API separation exists.
+6. **Hardcoded statistics and revenue:** Views, QR scans, favorites, and MRR are demonstration values.
+7. **No account lifecycle:** Registration is active immediately, has no user, password, status, approval, or reset flow.
+8. **No route isolation:** `/m/<slug>` is not implemented.
+9. **No real QR download:** QR is a visual SVG only.
+10. **Unreliable dependencies:** package versions conflict under npm before application startup.
+11. **External image content:** Public UI depends on third-party Unsplash/Mixkit resources.
+12. **No test evidence:** There is no unit, integration, authorization, tenant, QR, or browser QA coverage.
+
+## Prioritized implementation plan
+
+1. Resolve dependency/toolchain configuration and establish test/build scripts.
+2. Add Express APIs with Zod validation, cookie sessions, bcrypt passwords, CSRF protection, secure headers, and server-side role verification.
+3. Add PostgreSQL schema and migrations for users, roles, memberships, businesses, categories, products, translations, subscriptions, payments, QR codes, audit logs, and settings.
+4. Replace browser role switching with protected server-backed authentication and route guards.
+5. Implement `/m/:slug` public menu handling with active/pending/suspended states and correct unavailable pages.
+6. Implement tenant-authorized category/product/profile CRUD and real QR PNG/SVG downloads.
+7. Implement Standard WhatsApp order composition and prepare gated Premium order tables.
+8. Implement admin approval/suspension and manual subscription verification.
+9. Add unit, integration, tenant-isolation, QR, accessibility, and browser tests.
+10. Prepare deployment documentation and pilot checklist without provisioning paid infrastructure.
+
+## Infrastructure and cost blockers
+
+- **PostgreSQL provider:** credential/connection and approval unavailable.
+- **Hosting/domain:** `amal.et` DNS, TLS, and deployment credentials unavailable.
+- **Paid infrastructure:** no paid service should be provisioned without approval.
+- **Payment services:** AMAL should use manual verification; no customer payment gateway is required for MVP.
+- **File storage:** provider and credentials unavailable; external image URLs may remain temporary for UI only.
+
+## Audit classification
+
+**NOT READY**
+
+## Implementation progress
+
+### Foundation implemented
+
+- React/Vite application dependency conflict resolved by updating esbuild.
+- Express HTTP API added with secure headers and origin validation.
+- PostgreSQL schema and migration runner added.
+- bcrypt password registration and login implemented.
+- Opaque server-side sessions implemented with hashed session cookies.
+- Password reset request/confirmation and session revocation implemented.
+- Server-side role checks and business membership checks added.
+- Public menu route serves active-business data only and returns 404 for missing/inactive slugs.
+- PNG and SVG QR generation added for authorized businesses.
+- Registration, login, public discovery, protected dashboard routes, and admin status actions are wired to API calls.
+- Hardcoded demo data and the browser-authoritative `mockData.ts` store were removed.
+- Hardcoded subscription prices and fake MRR were removed.
+
+### Database implementation status
+
+`server/migrations/001_initial.sql` creates users, roles, memberships, businesses, categories, products, subscriptions, manual payments, audit logs, sessions, password-reset tokens, and QR records with foreign keys and indexes.
+
+PostgreSQL migration execution is **BLOCKED** because no `DATABASE_URL` or PostgreSQL service is available in the repository environment.
+
+### Remaining blockers
+
+- Real PostgreSQL integration and migration verification require credentials and an approved database host.
+- Live end-to-end authentication, registration, and tenant-isolation tests require a running PostgreSQL instance.
+- Public menu media/storage, real image upload authorization, and production domain/TLS are not provisioned.
+- Full category/product update/delete, profile updates, support tickets, subscription payment verification, and order workflows remain to be completed.
+- Production performance/accessibility evidence and browser responsive testing are not complete.
+- Password reset delivery has not been integrated with an email provider.
+- PostgreSQL Row-Level Security should be enabled with provider-specific connection roles in a production database deployment.
+
+### Automated test results
+
+- 6/6 Vitest/Supertest server security tests passed.
+- TypeScript check passed.
+- Production Vite build passed.
+- PostgreSQL 16 migration passed against a local Docker database.
+- Live PostgreSQL registration, login, session, admin activation, category, product, public menu, and SVG QR flows passed.
+- Live cross-tenant access test returned 403.
+- Live unauthenticated protected API test returned 401.
+- Live normal-owner access to Super Admin API returned 403.
+- Live unknown slug test returned 404.
+- Public menu response verified to contain no business, category, or product database UUIDs.
+- Browser responsive, accessibility, and performance tests were not run.
+
+### Commercial classification
+
+**DEVELOPMENT READY** — the repository now has a server-backed foundation and initial tenant/security controls, but is not pilot ready until PostgreSQL is connected, remaining CRUD flows are completed, and live end-to-end QA passes.

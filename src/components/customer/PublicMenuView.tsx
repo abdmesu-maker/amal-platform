@@ -3,7 +3,7 @@ import { useApp } from '../../context/AppContext';
 import { Search, Phone, MessageSquare, Share2, Heart, Play, X, Check, Globe, Sparkles, MapPin, Clock, ArrowLeft } from 'lucide-react';
 
 export const PublicMenuView: React.FC = () => {
-  const { businesses, activeBusinessId, categories, products, currentLanguage, setCurrentLanguage, favorites, toggleFavorite, setRole } = useApp();
+  const { businesses, activeBusinessId, categories, products, currentLanguage, setCurrentLanguage, favorites, toggleFavorite } = useApp();
   
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -12,6 +12,17 @@ export const PublicMenuView: React.FC = () => {
   const [videoModalUrl, setVideoModalUrl] = useState<string | null>(null);
 
   const activeBiz = businesses.find(b => b.id === activeBusinessId) || businesses[0];
+  if (!activeBiz) {
+    return (
+      <main className="min-h-screen bg-[#FAF9F5] flex items-center justify-center p-6">
+        <div className="max-w-md text-center space-y-4">
+          <h1 className="text-2xl font-black text-[#08261B]">Menu unavailable</h1>
+          <p className="text-sm text-gray-600">This business menu does not exist or is not currently active.</p>
+          <a href="/" className="inline-block px-6 py-3 rounded-xl bg-[#08261B] text-white font-bold">Return to AMAL</a>
+        </div>
+      </main>
+    );
+  }
   const bizCategories = categories.filter(c => c.businessId === activeBiz.id);
   const bizProducts = products.filter(p => p.businessId === activeBiz.id);
 
@@ -84,7 +95,7 @@ export const PublicMenuView: React.FC = () => {
       {/* Mobile Top Bar */}
       <div className="sticky top-0 z-30 bg-[#08261B] text-white shadow-md px-4 py-3 flex items-center justify-between">
         <button
-          onClick={() => setRole('visitor')}
+          onClick={() => window.location.assign('/')}
           className="flex items-center gap-1.5 text-xs text-gray-300 hover:text-white font-bold"
         >
           <ArrowLeft className="w-4 h-4" /> AMAL Platform
