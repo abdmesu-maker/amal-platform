@@ -8,8 +8,21 @@ function hashToken(token: string) {
 }
 
 function createTestPool(options: { user?: any; membership?: boolean } = {}) {
+  let failedLoginAttempts = 0;
+  let loginLocked = false;
   const pool = {
     async query(sql: string, params: any[] = []) {
+      if (sql.includes('FROM login_attempt_limits')) {
+        return { rows: loginLocked ? [{ locked_until: new Date(Date.now() + 15 * 60 * 1000) }] : [], rowCount: loginLocked ? 1 : 0 };
+      }
+      if (sql.includes('INSERT INTO login_attempt_limits')) {
+        failedLoginAttempts += 1;
+        if (failedLoginAttempts >= 10) loginLocked = true;
+        return { rows: [], rowCount: 1 };
+      }
+      if (sql.includes('FROM users WHERE lower(email)=lower($1)')) {
+        return { rows: [], rowCount: 0 };
+      }
       if (sql.includes('FROM sessions s JOIN users u')) {
         const token = params[0];
         if (token === hashToken('owner-token') && options.user) {
@@ -41,6 +54,22 @@ describe('AMAL server security', () => {
     const response = await request(app).get('/api/health');
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ ok: true });
+  });
+
+  it('throttles an email identifier after ten failed login attempts', async () => {
+    const app = createApp(createTestPool());
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      const response = await request(app)
+        .post('/api/auth/login')
+        .send({ email: 'unknown@example.com', password: 'incorrect-password' });
+      expect(response.status).toBe(401);
+    }
+
+    const lockedResponse = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'unknown@example.com', password: 'incorrect-password' });
+    expect(lockedResponse.status).toBe(429);
+    expect(lockedResponse.headers['retry-after']).toBe('900');
   });
 
   it('rejects unauthenticated protected business access', async () => {
