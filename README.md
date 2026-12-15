@@ -23,6 +23,7 @@ No paid PostgreSQL, hosting, DNS, or payment infrastructure is provisioned by th
 ## Security
 
 - Passwords use bcrypt with cost 12.
+- Password-reset links are delivered through Resend only when `RESET_EMAIL_API_KEY`, `RESET_EMAIL_FROM`, and an HTTPS `APP_URL` are configured. Reset tokens are stored as SHA-256 hashes, expire after 30 minutes, and previous unused tokens are revoked when a new request is issued. No reset token is written to application logs. Until email delivery is configured, the API returns a generic response and does not create unusable reset tokens.
 - Sessions use opaque 256-bit cookies stored as SHA-256 hashes in PostgreSQL.
 - Protected business routes independently verify membership.
 - Super Admin routes verify the server-backed user role.
