@@ -181,6 +181,37 @@ describe('AMAL server security', () => {
     expect(response.status).toBe(404);
   });
 
+  it('returns stable business IDs and creation dates in the public directory', async () => {
+    const id = '00000000-0000-4000-8000-000000000031';
+    const createdAt = '2026-12-15T10:00:00.000Z';
+    let publicDirectoryQuery = '';
+    const pool = {
+      async query(sql: string) {
+        if (sql.includes("FROM businesses WHERE status='active'")) {
+          publicDirectoryQuery = sql;
+          return {
+            rows: [{
+              id,
+              slug: 'jimma-cafe',
+              name: 'Jimma Cafe',
+              category: 'Cafe',
+              created_at: createdAt,
+            }],
+            rowCount: 1,
+          };
+        }
+        return { rows: [], rowCount: 0 };
+      },
+    };
+
+    const response = await request(createApp(pool as any)).get('/api/public/businesses');
+
+    expect(response.status).toBe(200);
+    expect(response.body[0]).toMatchObject({ id, slug: 'jimma-cafe', created_at: createdAt });
+    expect(publicDirectoryQuery).toContain('SELECT id,slug');
+    expect(publicDirectoryQuery).toContain('theme,created_at');
+  });
+
   it('returns stable tenant-scoped category and product IDs for a public QR menu', async () => {
     const categoryId = '00000000-0000-4000-8000-000000000010';
     const productId = '00000000-0000-4000-8000-000000000020';
