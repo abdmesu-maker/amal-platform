@@ -226,3 +226,13 @@ PostgreSQL migration execution is **BLOCKED** because no `DATABASE_URL` or Postg
 - Latest test suite now contains 18 Vitest/Supertest tests.
 - GitHub Actions run #77 passed TypeScript validation, all tests, and the Vite production build for commit `427059e298ae0da3f2d1662fa8dced64fe08243a`.
 - GitHub Actions run #79 also passed on the audit-report update: TypeScript validation, all 18 tests, and the production build succeeded.
+
+
+## Public QR menu data-flow verification — 2026-12-16
+
+- Corrected the public menu API to return stable category and product IDs, including each product's category ID.
+- Added an explicit business-ID predicate to the category/product join, preserving tenant scoping at query level.
+- Corrected the public client mapping to use the business slug consistently as its public business key and to retain the database category/product IDs. This fixes category filtering and product-to-category association on `/m/<slug>`.
+- Added a regression test that verifies stable IDs and the tenant-scoped join predicate.
+- GitHub Actions run #87 passed TypeScript validation, all 19 Vitest/Supertest tests, and the Vite production build for commit `e6222a372ab10e57a346d1aa1d4962a2f7dfe24b`.
+- This is code-level/CI verification only; live PostgreSQL and browser-based QR scan acceptance testing remain outstanding.
