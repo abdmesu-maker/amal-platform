@@ -145,6 +145,31 @@ describe('AMAL server security', () => {
     expect(response.body.error).toContain('role');
   });
 
+  it('prevents staff members from updating menu categories', async () => {
+    const app = createApp(createTestPool({
+      membership: true,
+      membershipRole: 'staff',
+      user: { id: 'u1', email: 'staff@example.com', name: 'Staff', role: 'business_owner', status: 'active' },
+    }));
+    const response = await request(app)
+      .patch('/api/businesses/00000000-0000-4000-8000-000000000001/categories/00000000-0000-4000-8000-000000000002')
+      .set('Cookie', 'amal_session=owner-token')
+      .send({ name: { en: 'Updated drinks' } });
+    expect(response.status).toBe(403);
+  });
+
+  it('prevents staff members from deleting menu products', async () => {
+    const app = createApp(createTestPool({
+      membership: true,
+      membershipRole: 'staff',
+      user: { id: 'u1', email: 'staff@example.com', name: 'Staff', role: 'business_owner', status: 'active' },
+    }));
+    const response = await request(app)
+      .delete('/api/businesses/00000000-0000-4000-8000-000000000001/products/00000000-0000-4000-8000-000000000002')
+      .set('Cookie', 'amal_session=owner-token');
+    expect(response.status).toBe(403);
+  });
+
   it('allows a verified member of the requested business', async () => {
     const pool = createTestPool({
       membership: true,
