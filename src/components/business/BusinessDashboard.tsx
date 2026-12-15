@@ -42,6 +42,9 @@ export const BusinessDashboard: React.FC = () => {
   const bizCategories = categories.filter(c => c.businessId === activeBiz.id);
   const bizProducts = products.filter(p => p.businessId === activeBiz.id);
 
+  const membershipRole = activeBiz.membershipRole || 'owner';
+  const canManageMenu = membershipRole === 'owner' || membershipRole === 'manager';
+  const canGenerateQr = canManageMenu;
   const publicUrl = `https://amal.et/m/${activeBiz.slug}`;
 
   const handleCopyLink = () => {
@@ -111,12 +114,12 @@ export const BusinessDashboard: React.FC = () => {
           >
             <Utensils className="w-4 h-4 text-[#F5B82E]" /> Menu Management ({bizProducts.length})
           </button>
-          <button
+          {canGenerateQr && <button
             onClick={() => setActiveTab('qr')}
             className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl font-bold transition-all ${activeTab === 'qr' ? 'bg-[#15803D] text-white shadow-lg' : 'text-gray-300 hover:bg-[#0F3D2E]'}`}
           >
             <QrCode className="w-4 h-4 text-blue-400" /> QR Code Generator
-          </button>
+          </button>}
           <button
             onClick={() => setActiveTab('profile')}
             className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl font-bold transition-all ${activeTab === 'profile' ? 'bg-[#15803D] text-white shadow-lg' : 'text-gray-300 hover:bg-[#0F3D2E]'}`}
@@ -213,7 +216,7 @@ export const BusinessDashboard: React.FC = () => {
                 <h1 className="text-3xl font-black text-[#08261B]">Digital Menu Management</h1>
                 <p className="text-sm text-gray-600">Organize categories, add food items with photographs, videos, and ETB pricing.</p>
               </div>
-              <div className="flex items-center gap-3">
+              {canManageMenu && <div className="flex items-center gap-3">
                 <button
                   onClick={() => setCatModalOpen(true)}
                   className="px-4 py-2.5 rounded-xl bg-white hover:bg-gray-100 text-[#08261B] font-bold text-xs border border-gray-300 shadow-sm"
@@ -226,7 +229,7 @@ export const BusinessDashboard: React.FC = () => {
                 >
                   + Add Menu Item
                 </button>
-              </div>
+              </div>}
             </div>
 
             {/* Categories & Products list */}
@@ -240,12 +243,12 @@ export const BusinessDashboard: React.FC = () => {
                         <h3 className="font-black text-lg text-[#08261B]">{cat.name.en} <span className="text-xs font-normal text-gray-500">({cat.name.am} / {cat.name.om})</span></h3>
                         <p className="text-xs text-gray-500">{cat.description?.en}</p>
                       </div>
-                      <button
+                      {canManageMenu && <button
                         onClick={() => deleteCategory(cat.id)}
                         className="text-red-500 hover:text-red-700 text-xs font-bold"
                       >
                         Delete Category
-                      </button>
+                      </button>}
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -272,7 +275,7 @@ export const BusinessDashboard: React.FC = () => {
                             </div>
                           </div>
 
-                          <div className="flex items-center gap-2">
+                          {canManageMenu && <div className="flex items-center gap-2">
                             <button
                               onClick={() => toggleProductAvailability(item.id)}
                               className={`px-3 py-1.5 rounded-lg text-xs font-bold ${item.isAvailable ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}`}
@@ -285,7 +288,7 @@ export const BusinessDashboard: React.FC = () => {
                             >
                               <Trash2 className="w-4 h-4" />
                             </button>
-                          </div>
+                          </div>}
                         </div>
                       ))}
                     </div>
@@ -297,7 +300,7 @@ export const BusinessDashboard: React.FC = () => {
         )}
 
         {/* QR CODE GENERATOR TAB */}
-        {activeTab === 'qr' && (
+        {activeTab === 'qr' && canGenerateQr && (
           <div className="space-y-8 animate-fade-in">
             <div>
               <h1 className="text-3xl font-black text-[#08261B]">Real QR Code Generator</h1>
@@ -493,7 +496,7 @@ export const BusinessDashboard: React.FC = () => {
       </main>
 
       {/* Add Category Modal */}
-      {catModalOpen && (
+      {canManageMenu && catModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
           <div className="bg-white rounded-3xl max-w-md w-full p-8 shadow-2xl space-y-6">
             <h3 className="text-xl font-black text-[#08261B]">Add New Menu Category</h3>
@@ -550,7 +553,7 @@ export const BusinessDashboard: React.FC = () => {
       )}
 
       {/* Add Product Modal */}
-      {prodModalOpen && (
+      {canManageMenu && prodModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
           <div className="bg-white rounded-3xl max-w-lg w-full p-8 shadow-2xl space-y-6 max-h-[90vh] overflow-y-auto">
             <h3 className="text-xl font-black text-[#08261B]">Add New Menu Item</h3>
