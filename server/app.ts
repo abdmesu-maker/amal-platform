@@ -224,7 +224,7 @@ export function createApp(pool: pg.Pool) {
       return res.status(401).json({ error: 'Invalid email or password' });
     }
 
-    await pool.query('DELETE FROM login_attempt_limits WHERE identifier_hash=ANY($1::varchar[])', [[emailIpHash, ipHash]]);
+    await pool.query('DELETE FROM login_attempt_limits WHERE identifier_hash=$1', [emailIpHash]);
     const token = crypto.randomBytes(32).toString('hex');
     const expires = new Date(Date.now() + 12 * 60 * 60 * 1000);
     await pool.query(
