@@ -84,7 +84,7 @@ describe('AMAL manual subscription verification', () => {
     expect(response.status).toBe(200);
     expect(response.body.subscriptionActivated).toBe(true);
     expect(pool.calls.some(call => call.sql.includes('UPDATE subscriptions'))).toBe(true);
-    expect(pool.calls.some(call => call.sql.includes('SUBSCRIPTION_PAYMENT_VERIFIED'))).toBe(true);
+    expect(pool.calls.some(call => call.params.includes('SUBSCRIPTION_PAYMENT_VERIFIED'))).toBe(true);
   });
 
   it('does not activate a subscription when a request is rejected', async () => {
