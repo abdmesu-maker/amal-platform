@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
+import { AdminSubscriptionPaymentsPanel } from './AdminSubscriptionPaymentsPanel';
 import { ShieldAlert, Store, QrCode, Eye, CheckCircle2, XCircle, AlertTriangle, LifeBuoy, FileText, Settings, TrendingUp, DollarSign, Search } from 'lucide-react';
 
 export const SuperAdminDashboard: React.FC = () => {
@@ -256,6 +257,8 @@ export const SuperAdminDashboard: React.FC = () => {
               <h1 className="text-3xl font-black text-[#08261B]">Subscription & Tier Management</h1>
               <p className="text-sm text-gray-600">Upgrade or configure tenant subscription plans and feature limits.</p>
             </div>
+
+            <AdminSubscriptionPaymentsPanel />
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               {businesses.map(biz => (
