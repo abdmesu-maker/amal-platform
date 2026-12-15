@@ -10,6 +10,7 @@ const integrationEnabled = Boolean(process.env.DATABASE_URL);
 
 describe.skipIf(!integrationEnabled)('AMAL PostgreSQL integration', () => {
   let pool: pg.Pool;
+  let setupPool: pg.Pool;
   let app: ReturnType<typeof createApp>;
   let businessA: string;
   let businessB: string;
@@ -29,24 +30,25 @@ describe.skipIf(!integrationEnabled)('AMAL PostgreSQL integration', () => {
 
   beforeAll(async () => {
     pool = createPool();
+    setupPool = createPool(process.env.TEST_ADMIN_DATABASE_URL || process.env.DATABASE_URL);
     app = createApp(pool);
 
     const suffix = crypto.randomUUID().slice(0, 8);
     const passwordHash = await bcrypt.hash('Integration-Test-Password-2026!', 4);
 
-    const owner = await pool.query(
+    const owner = await setupPool.query(
       "INSERT INTO users(email,password_hash,name,role,status) VALUES($1,$2,'Integration Owner','business_owner','active') RETURNING id",
       [`owner-${suffix}@integration.amal.test`, passwordHash],
     );
-    const manager = await pool.query(
+    const manager = await setupPool.query(
       "INSERT INTO users(email,password_hash,name,role,status) VALUES($1,$2,'Integration Manager','business_owner','active') RETURNING id",
       [`manager-${suffix}@integration.amal.test`, passwordHash],
     );
-    const staff = await pool.query(
+    const staff = await setupPool.query(
       "INSERT INTO users(email,password_hash,name,role,status) VALUES($1,$2,'Integration Staff','business_owner','active') RETURNING id",
       [`staff-${suffix}@integration.amal.test`, passwordHash],
     );
-    const admin = await pool.query(
+    const admin = await setupPool.query(
       "INSERT INTO users(email,password_hash,name,role,status) VALUES($1,$2,'Integration Admin','super_admin','active') RETURNING id",
       [`admin-${suffix}@integration.amal.test`, passwordHash],
     );
@@ -55,41 +57,41 @@ describe.skipIf(!integrationEnabled)('AMAL PostgreSQL integration', () => {
     staffId = staff.rows[0].id;
     adminId = admin.rows[0].id;
 
-    const a = await pool.query(
+    const a = await setupPool.query(
       "INSERT INTO businesses(slug,name,category,status,email) VALUES($1,'Integration Cafe A','cafe','active','private-a@amal.test') RETURNING id",
       [`integration-cafe-a-${suffix}`],
     );
-    const b = await pool.query(
+    const b = await setupPool.query(
       "INSERT INTO businesses(slug,name,category,status,email) VALUES($1,'Integration Cafe B','cafe','active','private-b@amal.test') RETURNING id",
       [`integration-cafe-b-${suffix}`],
     );
     businessA = a.rows[0].id;
     businessB = b.rows[0].id;
 
-    await pool.query(
+    await setupPool.query(
       "INSERT INTO business_memberships(business_id,user_id,role) VALUES($1,$2,'owner'),($1,$3,'manager'),($1,$4,'staff')",
       [businessA, ownerId, managerId, staffId],
     );
 
-    const catA = await pool.query(
+    const catA = await setupPool.query(
       "INSERT INTO menu_categories(business_id,name) VALUES($1,$2::jsonb) RETURNING id",
       [businessA, JSON.stringify({ en: 'Drinks' })],
     );
-    const catB = await pool.query(
+    const catB = await setupPool.query(
       "INSERT INTO menu_categories(business_id,name) VALUES($1,$2::jsonb) RETURNING id",
       [businessB, JSON.stringify({ en: 'Private menu category' })],
     );
     categoryA = catA.rows[0].id;
     categoryB = catB.rows[0].id;
 
-    const product = await pool.query(
+    const product = await setupPool.query(
       "INSERT INTO menu_products(business_id,category_id,name,price_etb) VALUES($1,$2,$3::jsonb,45) RETURNING id",
       [businessA, categoryA, JSON.stringify({ en: 'Test Coffee' })],
     );
     productA = product.rows[0].id;
 
     const sessionExpires = new Date(Date.now() + 60 * 60 * 1000);
-    await pool.query(
+    await setupPool.query(
       'INSERT INTO sessions(id_hash,user_id,expires_at) VALUES($1,$2,$6),($3,$4,$6),($5,$7,$6),($8,$9,$6)',
       [hash(ownerToken), ownerId, hash(managerToken), managerId, hash(staffToken), sessionExpires, staffId, hash(adminToken), adminId],
     );
@@ -97,21 +99,22 @@ describe.skipIf(!integrationEnabled)('AMAL PostgreSQL integration', () => {
 
   afterAll(async () => {
     if (!pool) return;
-    await pool.query(
+    await setupPool.query(
       'DELETE FROM audit_logs WHERE business_id=ANY($1::uuid[]) OR actor_user_id=ANY($2::uuid[])',
       [[businessA, businessB].filter(Boolean), [ownerId, managerId, staffId, adminId].filter(Boolean)],
     );
     if (businessA || businessB) {
-      await pool.query('DELETE FROM businesses WHERE id=ANY($1::uuid[])', [[businessA, businessB].filter(Boolean)]);
+      await setupPool.query('DELETE FROM businesses WHERE id=ANY($1::uuid[])', [[businessA, businessB].filter(Boolean)]);
     }
     if (ownerId || managerId || staffId || adminId) {
-      await pool.query('DELETE FROM users WHERE id=ANY($1::uuid[])', [[ownerId, managerId, staffId, adminId].filter(Boolean)]);
+      await setupPool.query('DELETE FROM users WHERE id=ANY($1::uuid[])', [[ownerId, managerId, staffId, adminId].filter(Boolean)]);
     }
+    await setupPool.end();
     await pool.end();
   });
 
   it('serves only the active business public menu and omits private account fields', async () => {
-    const business = await pool.query('SELECT slug FROM businesses WHERE id=$1', [businessA]);
+    const business = await setupPool.query('SELECT slug FROM businesses WHERE id=$1', [businessA]);
     const response = await request(app).get(`/api/public/menus/${business.rows[0].slug}`);
 
     expect(response.status).toBe(200);
@@ -155,7 +158,7 @@ describe.skipIf(!integrationEnabled)('AMAL PostgreSQL integration', () => {
   });
 
   it('authenticates a real PostgreSQL user and creates a persistent session', async () => {
-    const email = await pool.query('SELECT email FROM users WHERE id=$1', [ownerId]);
+    const email = await setupPool.query('SELECT email FROM users WHERE id=$1', [ownerId]);
     const response = await request(app)
       .post('/api/auth/login')
       .send({ email: email.rows[0].email, password: 'Integration-Test-Password-2026!' });
