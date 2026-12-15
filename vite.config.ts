@@ -2,16 +2,17 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
-import {defineConfig} from 'vite';
+import {defineConfig, loadEnv} from 'vite';
 
-const apiProxy = {
-  '/api': {
-    target: process.env.API_PROXY_TARGET || 'http://127.0.0.1:3001',
-    changeOrigin: true,
-  },
-};
+export default defineConfig(({mode}) => {
+  const env = loadEnv(mode, process.cwd(), '');
+  const apiProxy = {
+    '/api': {
+      target: env.API_PROXY_TARGET || process.env.API_PROXY_TARGET || 'http://127.0.0.1:3001',
+      changeOrigin: true,
+    },
+  };
 
-export default defineConfig(() => {
   return {
     plugins: [
       react(),
