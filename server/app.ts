@@ -255,18 +255,54 @@ export function createApp(pool: pg.Pool) {
   app.get('/api/auth/me', requireAuth, (req, res) => res.json(req.user));
 
   app.post('/api/auth/password-reset/request', async (req, res) => {
-    const parsed = z.object({ email: z.string().email() }).safeParse(req.body);
+    const parsed = z.object({ email: z.string().email().max(255) }).safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: 'Invalid email' });
-    const result = await pool.query('SELECT id FROM users WHERE lower(email)=lower($1)', [parsed.data.email]);
-    if (result.rows[0]) {
+
+    const email = parsed.data.email.trim().toLowerCase();
+    const result = await pool.query('SELECT id FROM users WHERE lower(email)=lower($1)', [email]);
+    const emailApiKey = process.env.RESET_EMAIL_API_KEY;
+    const emailFrom = process.env.RESET_EMAIL_FROM;
+    const appUrl = (process.env.APP_URL || '').replace(/\\/$/, '');
+
+    // Do not mint an unusable reset token when email delivery is not configured.
+    if (result.rows[0] && emailApiKey && emailFrom && appUrl.startsWith('https://')) {
       const token = crypto.randomBytes(32).toString('hex');
+      const tokenHash = hashToken(token);
+      await pool.query(
+        'DELETE FROM password_reset_tokens WHERE user_id=$1 AND used_at IS NULL',
+        [result.rows[0].id],
+      );
       await pool.query(
         'INSERT INTO password_reset_tokens(id_hash,user_id,expires_at) VALUES($1,$2,$3)',
-        [hashToken(token), result.rows[0].id, new Date(Date.now() + 30 * 60 * 1000)],
+        [tokenHash, result.rows[0].id, new Date(Date.now() + 30 * 60 * 1000)],
       );
-      if (process.env.RESET_TOKEN_LOG === 'true') console.log(`Password reset token: ${token}`);
+
+      const resetUrl = `${appUrl}/reset-password?token=${token}`;
+      try {
+        const delivery = await fetch('https://api.resend.com/emails', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${emailApiKey}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            from: emailFrom,
+            to: [email],
+            subject: 'Reset your AMAL password',
+            text: `We received a request to reset your AMAL password. Open this link within 30 minutes: ${resetUrl} If you did not request this, you can ignore this email.`,
+            html: `<p>We received a request to reset your AMAL password.</p><p><a href="${resetUrl}">Reset your AMAL password</a></p><p>This link expires in 30 minutes. If you did not request this, you can ignore this email.</p>`,
+          }),
+        });
+        if (!delivery.ok) {
+          await pool.query('DELETE FROM password_reset_tokens WHERE id_hash=$1', [tokenHash]);
+        }
+      } catch {
+        await pool.query('DELETE FROM password_reset_tokens WHERE id_hash=$1', [tokenHash]);
+      }
     }
-    res.json({ message: 'If the account exists, reset instructions have been prepared.' });
+
+    // Keep the response identical for known and unknown accounts.
+    return res.json({ message: 'If the account exists, reset instructions will be sent.' });
   });
 
   app.post('/api/auth/password-reset/confirm', async (req, res) => {
