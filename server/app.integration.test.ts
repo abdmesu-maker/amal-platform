@@ -157,6 +157,45 @@ describe.skipIf(!integrationEnabled)('AMAL PostgreSQL integration', () => {
     expect(response.status).toBe(400);
   });
 
+  it('applies PostgreSQL RLS to unscoped tenant reads for a signed-in owner', async () => {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query(
+        "SELECT set_config('amal.user_id',$1,true), set_config('amal.is_super_admin','false',true)",
+        [ownerId],
+      );
+      const visible = await client.query('SELECT id FROM businesses');
+      expect(visible.rows.map(row => row.id)).toContain(businessA);
+      expect(visible.rows.map(row => row.id)).not.toContain(businessB);
+      const foreignCategories = await client.query('SELECT id FROM menu_categories WHERE business_id=$1', [businessB]);
+      expect(foreignCategories.rowCount).toBe(0);
+      await client.query('ROLLBACK');
+    } finally {
+      client.release();
+    }
+  });
+
+  it('prevents a tenant owner from granting themselves membership in another business', async () => {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query(
+        "SELECT set_config('amal.user_id',$1,true), set_config('amal.is_super_admin','false',true)",
+        [ownerId],
+      );
+      await expect(
+        client.query(
+          "INSERT INTO business_memberships(business_id,user_id,role) VALUES($1,$2,'owner')",
+          [businessB, ownerId],
+        ),
+      ).rejects.toMatchObject({ code: '42501' });
+      await client.query('ROLLBACK');
+    } finally {
+      client.release();
+    }
+  });
+
   it('authenticates a real PostgreSQL user and creates a persistent session', async () => {
     const email = await setupPool.query('SELECT email FROM users WHERE id=$1', [ownerId]);
     const response = await request(app)
