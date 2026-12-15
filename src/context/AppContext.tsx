@@ -230,6 +230,52 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       .catch(error => showToast(error.message, 'error'));
   }, [publicSlug]);
 
+  useEffect(() => {
+    if (!activeBusinessId || publicSlug || path !== '/dashboard') return;
+    let cancelled = false;
+
+    Promise.all([
+      api<any[]>(`/api/businesses/${activeBusinessId}/categories`),
+      api<any[]>(`/api/businesses/${activeBusinessId}/products`),
+    ])
+      .then(([categoryRows, productRows]) => {
+        if (cancelled) return;
+        setCategories(categoryRows.map(row => ({
+          id: row.id,
+          businessId: row.business_id,
+          name: row.name || { en: '', am: '', om: '' },
+          description: row.description || { en: '', am: '', om: '' },
+          displayOrder: Number(row.display_order || 0),
+          isActive: Boolean(row.is_active),
+        })));
+        setProducts(productRows.map(row => ({
+          id: row.id,
+          businessId: row.business_id,
+          categoryId: row.category_id,
+          name: row.name || { en: '', am: '', om: '' },
+          description: row.description || { en: '', am: '', om: '' },
+          priceETB: Number(row.price_etb || 0),
+          promotionalPriceETB: row.promotional_price_etb == null ? undefined : Number(row.promotional_price_etb),
+          image: row.image_url || '',
+          videoUrl: row.video_url || undefined,
+          isAvailable: Boolean(row.is_available),
+          isRecommended: Boolean(row.is_recommended),
+          isPopular: Boolean(row.is_popular),
+          tags: Array.isArray(row.tags) ? row.tags : [],
+          ingredients: row.ingredients || { en: [], am: [], om: [] },
+          allergens: Array.isArray(row.allergens) ? row.allergens : [],
+          displayOrder: Number(row.display_order || 0),
+        })));
+      })
+      .catch(error => {
+        if (!cancelled) showToast(error.message || 'Unable to load this business menu', 'error');
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeBusinessId, publicSlug, path]);
+
   const login = async (email: string, password: string) => {
     const user = await api<AuthUser>('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) });
     setAuthUser(user);
