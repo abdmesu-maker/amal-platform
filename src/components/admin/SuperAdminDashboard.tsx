@@ -3,7 +3,7 @@ import { useApp } from '../../context/AppContext';
 import { ShieldAlert, Store, QrCode, Eye, CheckCircle2, XCircle, AlertTriangle, LifeBuoy, FileText, Settings, TrendingUp, DollarSign, Search } from 'lucide-react';
 
 export const SuperAdminDashboard: React.FC = () => {
-  const { businesses, updateBusinessStatus, updateBusinessSubscription, tickets, updateTicketStatus, auditLogs } = useApp();
+  const { businesses, updateBusinessStatus, tickets, updateTicketStatus, auditLogs } = useApp();
   const [activeTab, setActiveTab] = useState<'overview' | 'businesses' | 'subscriptions' | 'support' | 'logs'>('overview');
   const [searchTerm, setSearchTerm] = useState('');
 
