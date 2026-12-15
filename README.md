@@ -32,6 +32,22 @@ No paid PostgreSQL, hosting, DNS, or payment infrastructure is provisioned by th
 - Login throttling uses hashed email/IP identifiers and persistent PostgreSQL counters. Configure `TRUST_PROXY_HOPS` only after confirming the hosting proxy chain; keep it at `0` until the application is reachable only through the trusted proxy path. Never trust arbitrary forwarded headers or expose the app directly when a non-zero hop count is configured.
 - Database migrations are serialized with a PostgreSQL advisory lock and tracked by filename and SHA-256 checksum. Applied migration files must not be edited; create a new numbered migration instead.
 - Product/category writes are restricted by business membership role and tenant-scoped SQL predicates. A composite foreign key migration additionally enforces that each product and category belong to the same business.
+- PostgreSQL Row-Level Security is enabled for businesses, memberships, menu categories/products, subscriptions, subscription payments, audit logs, and QR codes. Each API request uses one checked-out PostgreSQL connection and transaction; the server sets transaction-local `amal.user_id` and `amal.is_super_admin` context before protected queries. The connection is committed/rolled back and released after the response, preventing tenant context from leaking between pooled requests.
+- **Production runtime must use a dedicated non-owner database role with `NOSUPERUSER NOBYPASSRLS`.** Do not run the web server with the migration/database-owner credentials. After applying migrations with the owner role, provision an application role and grant only the required schema/table/sequence privileges. Example (replace the password through a secure secret manager; never commit it):
+  
+  ```sql
+  CREATE ROLE amal_app LOGIN PASSWORD 'REPLACE_WITH_SECRET'
+    NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
+  GRANT CONNECT ON DATABASE amal TO amal_app;
+  GRANT USAGE ON SCHEMA public, amal_private TO amal_app;
+  GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO amal_app;
+  GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO amal_app;
+  GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA amal_private TO amal_app;
+  REVOKE ALL ON TABLE schema_migrations FROM amal_app;
+  ```
+  
+  Configure the application `DATABASE_URL` with this role. Keep the migration owner URL separate and use it only for reviewed migrations. Review table grants as new tables are added. CI explicitly tests with a separate non-owner, non-bypass application role.
+
 
 ## Backups
 
