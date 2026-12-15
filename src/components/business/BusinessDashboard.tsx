@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import { Store, Utensils, QrCode, PieChart, Settings, Plus, Trash2, Edit, Download, Copy, Check, Eye, DollarSign, Sparkles, Image, Video } from 'lucide-react';
+import { Store, Utensils, QrCode, PieChart, Settings, Plus, Trash2, Edit, Download, Copy, Check, Image, Video } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 
 export const BusinessDashboard: React.FC = () => {
