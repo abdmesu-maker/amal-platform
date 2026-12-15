@@ -49,14 +49,27 @@ export const BusinessDashboard: React.FC = () => {
       whatsapp: activeBiz.whatsapp, address: activeBiz.address,
     });
   }, [activeBiz?.id]);
-  const bizCategories = categories.filter(c => c.businessId === activeBiz.id);
-  const bizProducts = products.filter(p => p.businessId === activeBiz.id);
+  const bizCategories = activeBiz ? categories.filter(c => c.businessId === activeBiz.id) : [];
+  const bizProducts = activeBiz ? products.filter(p => p.businessId === activeBiz.id) : [];
 
-  const membershipRole = activeBiz.membershipRole || 'owner';
+  // Fail closed if membership metadata is missing; the API remains the authorization boundary.
+  const membershipRole = activeBiz?.membershipRole || 'staff';
   const canManageMenu = membershipRole === 'owner' || membershipRole === 'manager';
   const isBusinessOwner = membershipRole === 'owner';
   const canGenerateQr = canManageMenu;
   const publicUrl = `https://amal.et/m/${activeBiz.slug}`;
+
+  if (!activeBiz) {
+    return (
+      <main className="min-h-screen bg-[#FAF9F5] text-[#08261B] flex items-center justify-center p-6">
+        <section className="max-w-md rounded-2xl bg-white border border-gray-200 p-8 text-center space-y-3 shadow-lg">
+          <h1 className="text-xl font-black">Business workspace unavailable</h1>
+          <p className="text-sm text-gray-600">Your business workspace could not be loaded. Refresh this page or contact AMAL support if the problem continues.</p>
+          <button onClick={() => window.location.reload()} className="px-5 py-3 rounded-xl bg-[#08261B] text-white font-bold text-sm">Refresh workspace</button>
+        </section>
+      </main>
+    );
+  }
 
   const handleCopyLink = () => {
     navigator.clipboard.writeText(publicUrl);
