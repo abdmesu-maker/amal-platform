@@ -99,18 +99,23 @@ export function createApp(pool: pg.Pool) {
     next();
   }
 
-  async function requireBusinessOwner(req: Request, res: Response, next: NextFunction) {
-    if (!req.user) return res.status(401).json({ error: 'Authentication required' });
-    const businessId = req.params.businessId;
-    if (!z.string().uuid().safeParse(businessId).success) return res.status(400).json({ error: 'Invalid business ID' });
-    const membership = await pool.query(
-      'SELECT 1 FROM business_memberships WHERE business_id=$1 AND user_id=$2',
-      [businessId, req.user.id],
-    );
-    if (membership.rowCount === 0 && req.user.role !== 'super_admin') {
-      return res.status(403).json({ error: 'You cannot access this business' });
-    }
-    next();
+  function requireBusinessOwner(allowedMembershipRoles: Array<'owner' | 'manager' | 'staff'> = ['owner', 'manager', 'staff']) {
+    return async (req: Request, res: Response, next: NextFunction) => {
+      if (!req.user) return res.status(401).json({ error: 'Authentication required' });
+      const businessId = req.params.businessId;
+      if (!z.string().uuid().safeParse(businessId).success) return res.status(400).json({ error: 'Invalid business ID' });
+      if (req.user.role === 'super_admin') return next();
+      const membership = await pool.query(
+        'SELECT role FROM business_memberships WHERE business_id=$1 AND user_id=$2',
+        [businessId, req.user.id],
+      );
+      const membershipRole = membership.rows[0]?.role;
+      if (!membershipRole) return res.status(403).json({ error: 'You cannot access this business' });
+      if (!allowedMembershipRoles.includes(membershipRole)) {
+        return res.status(403).json({ error: 'Your business role does not allow this action' });
+      }
+      next();
+    };
   }
 
   app.post('/api/auth/register', async (req, res) => {
@@ -366,13 +371,13 @@ export function createApp(pool: pg.Pool) {
     res.json(result.rows);
   });
 
-  app.get('/api/businesses/:businessId', requireAuth, requireBusinessOwner as any, async (req, res) => {
+  app.get('/api/businesses/:businessId', requireAuth, requireBusinessOwner(), async (req, res) => {
     const result = await pool.query('SELECT * FROM businesses WHERE id=$1', [req.params.businessId]);
     if (!result.rows[0]) return res.status(404).json({ error: 'Business not found' });
     res.json(result.rows[0]);
   });
 
-  app.get('/api/businesses/:businessId/categories', requireAuth, requireBusinessOwner as any, async (req, res) => {
+  app.get('/api/businesses/:businessId/categories', requireAuth, requireBusinessOwner(), async (req, res) => {
     const result = await pool.query(
       'SELECT * FROM menu_categories WHERE business_id=$1 ORDER BY display_order,created_at',
       [req.params.businessId],
@@ -380,7 +385,7 @@ export function createApp(pool: pg.Pool) {
     res.json(result.rows);
   });
 
-  app.post('/api/businesses/:businessId/categories', requireAuth, requireBusinessOwner as any, async (req, res) => {
+  app.post('/api/businesses/:businessId/categories', requireAuth, requireBusinessOwner(['owner', 'manager']), async (req, res) => {
     const parsed = z.object({
       name: z.record(z.string(), z.string()).refine(value => value.en),
       description: z.record(z.string(), z.string()).optional(),
@@ -395,7 +400,7 @@ export function createApp(pool: pg.Pool) {
     res.status(201).json(result.rows[0]);
   });
 
-  app.get('/api/businesses/:businessId/products', requireAuth, requireBusinessOwner as any, async (req, res) => {
+  app.get('/api/businesses/:businessId/products', requireAuth, requireBusinessOwner(), async (req, res) => {
     const result = await pool.query(
       'SELECT * FROM menu_products WHERE business_id=$1 ORDER BY display_order,created_at',
       [req.params.businessId],
@@ -403,7 +408,7 @@ export function createApp(pool: pg.Pool) {
     res.json(result.rows);
   });
 
-  app.post('/api/businesses/:businessId/products', requireAuth, requireBusinessOwner as any, async (req, res) => {
+  app.post('/api/businesses/:businessId/products', requireAuth, requireBusinessOwner(['owner', 'manager']), async (req, res) => {
     const parsed = z.object({
       categoryId: z.string().uuid(),
       name: z.record(z.string(), z.string()).refine(value => value.en),
@@ -441,7 +446,7 @@ export function createApp(pool: pg.Pool) {
     res.status(201).json(result.rows[0]);
   });
 
-  app.get('/api/businesses/:businessId/qr.svg', requireAuth, requireBusinessOwner as any, async (req, res) => {
+  app.get('/api/businesses/:businessId/qr.svg', requireAuth, requireBusinessOwner(), async (req, res) => {
     const business = await pool.query('SELECT slug FROM businesses WHERE id=$1', [req.params.businessId]);
     if (!business.rows[0]) return res.status(404).json({ error: 'Business not found' });
     const base = (process.env.APP_URL || 'http://localhost:3000').replace(/\/$/, '');
@@ -453,7 +458,7 @@ export function createApp(pool: pg.Pool) {
     res.type('image/svg+xml').send(await QRCode.toString(publicUrl, { type: 'svg', errorCorrectionLevel: 'H', margin: 2 }));
   });
 
-  app.get('/api/businesses/:businessId/qr.png', requireAuth, requireBusinessOwner as any, async (req, res) => {
+  app.get('/api/businesses/:businessId/qr.png', requireAuth, requireBusinessOwner(), async (req, res) => {
     const business = await pool.query('SELECT slug FROM businesses WHERE id=$1', [req.params.businessId]);
     if (!business.rows[0]) return res.status(404).json({ error: 'Business not found' });
     const base = (process.env.APP_URL || 'http://localhost:3000').replace(/\/$/, '');
