@@ -226,7 +226,7 @@ export const BusinessDashboard: React.FC = () => {
               </div>
               {canManageMenu && <div className="flex items-center gap-3">
                 <button
-                  onClick={() => setCatModalOpen(true)}
+                  onClick={() => { setEditingCategoryId(null); setCatForm({ nameEn: '', nameAm: '', nameOm: '' }); setCatModalOpen(true); }}
                   className="px-4 py-2.5 rounded-xl bg-white hover:bg-gray-100 text-[#08261B] font-bold text-xs border border-gray-300 shadow-sm"
                 >
                   + Add Category
@@ -251,12 +251,15 @@ export const BusinessDashboard: React.FC = () => {
                         <h3 className="font-black text-lg text-[#08261B]">{cat.name.en} <span className="text-xs font-normal text-gray-500">({cat.name.am} / {cat.name.om})</span></h3>
                         <p className="text-xs text-gray-500">{cat.description?.en}</p>
                       </div>
-                      {canManageMenu && <button
+                      {canManageMenu && <div className="flex items-center gap-3"><button
+                        onClick={() => { setEditingCategoryId(cat.id); setCatForm({ nameEn: cat.name.en, nameAm: cat.name.am, nameOm: cat.name.om }); setCatModalOpen(true); }}
+                        className="text-emerald-700 hover:text-emerald-900 text-xs font-bold"
+                      >Edit Category</button><button
                         onClick={() => deleteCategory(cat.id)}
                         className="text-red-500 hover:text-red-700 text-xs font-bold"
                       >
                         Delete Category
-                      </button>}
+                      </button></div>}
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -510,8 +513,8 @@ export const BusinessDashboard: React.FC = () => {
       {canManageMenu && catModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
           <div className="bg-white rounded-3xl max-w-md w-full p-8 shadow-2xl space-y-6">
-            <h3 className="text-xl font-black text-[#08261B]">Add New Menu Category</h3>
-            <form onSubmit={handleAddCategory} className="space-y-4">
+            <h3 className="text-xl font-black text-[#08261B]">{editingCategoryId ? 'Edit Menu Category' : 'Add New Menu Category'}</h3>
+            <form onSubmit={handleSaveCategory} className="space-y-4">
               <div>
                 <label className="block text-xs font-bold text-gray-700 uppercase mb-1">Category Name (English)</label>
                 <input
@@ -555,7 +558,7 @@ export const BusinessDashboard: React.FC = () => {
                   type="submit"
                   className="px-6 py-2.5 rounded-xl bg-[#08261B] text-white font-bold text-xs shadow-md"
                 >
-                  Add Category
+                  {editingCategoryId ? 'Save Category' : 'Add Category'}
                 </button>
               </div>
             </form>
