@@ -20,6 +20,10 @@ if (!password || password.length < 16 || password.length > 128 || password.toLow
   throw new Error('SUPER_ADMIN_PASSWORD must be 16–128 characters and must not equal the email');
 }
 
+// Capture the validated value before entering the async function so TypeScript
+// retains the non-optional type across the closure boundary.
+const validatedPassword: string = password;
+
 const pool = createPool(databaseUrl);
 
 async function bootstrap() {
@@ -43,7 +47,7 @@ async function bootstrap() {
       throw new Error('This email already belongs to an account. Bootstrap will not promote or overwrite an existing user.');
     }
 
-    const passwordHash = await bcrypt.hash(password, 12);
+    const passwordHash = await bcrypt.hash(validatedPassword, 12);
     await client.query(
       "INSERT INTO users(email,password_hash,name,role,status) VALUES($1,$2,$3,'super_admin','active')",
       [email, passwordHash, name],
