@@ -21,8 +21,8 @@ function hashToken(token: string) {
   return crypto.createHash('sha256').update(token).digest('hex');
 }
 
-function hashLoginIdentifier(email: string) {
-  return crypto.createHash('sha256').update(email.trim().toLowerCase()).digest('hex');
+function hashLoginIdentifier(identifier: string) {
+  return crypto.createHash('sha256').update(identifier).digest('hex');
 }
 
 function slugify(value: string) {
@@ -177,10 +177,13 @@ export function createApp(pool: pg.Pool) {
     const parsed = z.object({ email: z.string().email().max(255), password: z.string().min(1).max(128) }).safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: 'Invalid login data' });
 
-    const identifierHash = hashLoginIdentifier(parsed.data.email);
+    const normalizedEmail = parsed.data.email.trim().toLowerCase();
+    const sourceIp = req.ip || req.socket.remoteAddress || 'unknown';
+    const emailIpHash = hashLoginIdentifier('email-ip:' + normalizedEmail + ':' + sourceIp);
+    const ipHash = hashLoginIdentifier('ip:' + sourceIp);
     const throttle = await pool.query(
-      'SELECT locked_until FROM login_attempt_limits WHERE email_hash=$1 AND locked_until>now()',
-      [identifierHash],
+      'SELECT identifier_hash FROM login_attempt_limits WHERE identifier_hash=ANY($1::varchar[]) AND locked_until>now()',
+      [[emailIpHash, ipHash]],
     );
     if (throttle.rows[0]) {
       res.setHeader('Retry-After', '900');
@@ -193,31 +196,35 @@ export function createApp(pool: pg.Pool) {
     );
     const user = result.rows[0];
     if (!user || user.status !== 'active' || !(await bcrypt.compare(parsed.data.password, user.password_hash))) {
-      await pool.query(
-        `INSERT INTO login_attempt_limits(email_hash,failed_attempts,window_started_at)
-         VALUES($1,1,now())
-         ON CONFLICT(email_hash) DO UPDATE SET
-           failed_attempts = CASE
-             WHEN login_attempt_limits.window_started_at <= now()-interval '15 minutes' THEN 1
-             ELSE login_attempt_limits.failed_attempts+1
-           END,
-           window_started_at = CASE
-             WHEN login_attempt_limits.window_started_at <= now()-interval '15 minutes' THEN now()
-             ELSE login_attempt_limits.window_started_at
-           END,
-           locked_until = CASE
-             WHEN (CASE
+      for (const [attemptKey, maximumAttempts] of [[emailIpHash, 10], [ipHash, 50]] as const) {
+        await pool.query(
+          `INSERT INTO login_attempt_limits(identifier_hash,max_attempts,failed_attempts,window_started_at)
+           VALUES($1,$2,1,now())
+           ON CONFLICT(identifier_hash) DO UPDATE SET
+             failed_attempts = CASE
                WHEN login_attempt_limits.window_started_at <= now()-interval '15 minutes' THEN 1
                ELSE login_attempt_limits.failed_attempts+1
-             END) >= 10 THEN now()+interval '15 minutes'
-             ELSE NULL
-           END`,
-        [identifierHash],
-      );
+             END,
+             window_started_at = CASE
+               WHEN login_attempt_limits.window_started_at <= now()-interval '15 minutes' THEN now()
+               ELSE login_attempt_limits.window_started_at
+             END,
+             locked_until = CASE
+               WHEN (CASE
+                 WHEN login_attempt_limits.window_started_at <= now()-interval '15 minutes' THEN 1
+                 ELSE login_attempt_limits.failed_attempts+1
+               END) >= login_attempt_limits.max_attempts THEN now()+interval '15 minutes'
+               ELSE NULL
+             END,
+             max_attempts = EXCLUDED.max_attempts,
+             updated_at = now()`,
+          [attemptKey, maximumAttempts],
+        );
+      }
       return res.status(401).json({ error: 'Invalid email or password' });
     }
 
-    await pool.query('DELETE FROM login_attempt_limits WHERE email_hash=$1', [identifierHash]);
+    await pool.query('DELETE FROM login_attempt_limits WHERE identifier_hash=ANY($1::varchar[])', [[emailIpHash, ipHash]]);
     const token = crypto.randomBytes(32).toString('hex');
     const expires = new Date(Date.now() + 12 * 60 * 60 * 1000);
     await pool.query(
