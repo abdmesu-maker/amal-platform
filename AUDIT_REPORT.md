@@ -264,3 +264,12 @@ PostgreSQL migration execution is **BLOCKED** because no `DATABASE_URL` or Postg
 - Added automated tests for configured delivery and the unconfigured-provider behavior.
 - GitHub Actions run 49658271635 passed TypeScript validation, all 21 Vitest/Supertest tests, and the Vite production build. Dependency audit reported zero vulnerabilities for this run.
 - Required environment values: `RESET_EMAIL_API_KEY`, `RESET_EMAIL_FROM`, and HTTPS `APP_URL`. The email provider/domain must be configured and verified by the project owner before sending real mail.
+
+
+## Automated real-PostgreSQL integration pipeline — 2026-12-16
+
+- GitHub Actions now starts an ephemeral PostgreSQL 16 service container for CI, applies migrations 001–003, and runs the app's Express API against a real PostgreSQL connection.
+- Added seven live integration tests covering public menu tenant data, private-field exclusion, cross-tenant read denial, manager menu writes, staff write denial, cross-tenant category assignment rejection, persistent login/session creation, and separation of Super Admin endpoints.
+- The integration suite is skipped safely in developer environments where `DATABASE_URL` is not set; CI always supplies an isolated throwaway PostgreSQL database.
+- GitHub Actions run 49658541895 passed: TypeScript validation, all 28 tests across the unit and real-PostgreSQL suites, all three migrations, production frontend build, and dependency audit (zero reported vulnerabilities).
+- The PostgreSQL service container is ephemeral and is stopped at the end of the CI job. No Neon production data or credentials are used by CI.
