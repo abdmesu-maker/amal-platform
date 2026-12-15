@@ -44,6 +44,7 @@ export const BusinessDashboard: React.FC = () => {
 
   const membershipRole = activeBiz.membershipRole || 'owner';
   const canManageMenu = membershipRole === 'owner' || membershipRole === 'manager';
+  const isBusinessOwner = membershipRole === 'owner';
   const canGenerateQr = canManageMenu;
   const publicUrl = `https://amal.et/m/${activeBiz.slug}`;
 
@@ -380,7 +381,7 @@ export const BusinessDashboard: React.FC = () => {
                   <label className="block text-xs font-bold text-gray-700 uppercase mb-1">Business Name</label>
                   <input
                     type="text"
-                    disabled={!canManageMenu}
+                    disabled={!isBusinessOwner}
                     value={activeBiz.name}
                     onChange={e => updateBusinessProfile({...activeBiz, name: e.target.value})}
                     className="w-full px-4 py-3 rounded-xl border border-gray-300 text-sm font-bold"
@@ -391,7 +392,7 @@ export const BusinessDashboard: React.FC = () => {
                   <label className="block text-xs font-bold text-gray-700 uppercase mb-1">Tagline</label>
                   <input
                     type="text"
-                    disabled={!canManageMenu}
+                    disabled={!isBusinessOwner}
                     value={activeBiz.tagline}
                     onChange={e => updateBusinessProfile({...activeBiz, tagline: e.target.value})}
                     className="w-full px-4 py-3 rounded-xl border border-gray-300 text-sm"
@@ -423,14 +424,14 @@ export const BusinessDashboard: React.FC = () => {
                   <label className="block text-xs font-bold text-gray-700 uppercase mb-1">Address / Location</label>
                   <input
                     type="text"
-                    disabled={!canManageMenu}
+                    disabled={!isBusinessOwner}
                     value={activeBiz.address}
                     onChange={e => updateBusinessProfile({...activeBiz, address: e.target.value})}
                     className="w-full px-4 py-3 rounded-xl border border-gray-300 text-sm"
                   />
                 </div>
 
-                {canManageMenu && <button
+                {isBusinessOwner && <button
                   type="submit"
                   className="px-8 py-3.5 rounded-xl bg-[#08261B] hover:bg-[#0F3D2E] text-white font-bold text-sm shadow-lg"
                 >
