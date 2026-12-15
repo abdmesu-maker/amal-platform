@@ -6,7 +6,7 @@ import { BusinessOrdersPanel } from './BusinessOrdersPanel';
 
 export const BusinessDashboard: React.FC = () => {
   const { 
-    businesses, activeBusinessId, categories, products, 
+    businesses, activeBusinessId, categories, products, tickets, showToast, 
     updateBusinessProfile, addCategory, updateCategory, deleteCategory, 
     addProduct, updateProduct, deleteProduct, toggleProductAvailability,
     createSupportTicket
@@ -503,16 +503,20 @@ export const BusinessDashboard: React.FC = () => {
             </div>
 
             <div className="bg-white rounded-3xl p-8 shadow-xl border border-gray-200 max-w-xl space-y-6">
-              <form onSubmit={(e) => {
+              <form onSubmit={async (e) => {
                 e.preventDefault();
-                createSupportTicket({
-                  businessId: activeBiz.id,
-                  businessName: activeBiz.name,
-                  subject: supportForm.subject,
-                  message: supportForm.message,
-                  priority: supportForm.priority
-                });
-                setSupportForm({ subject: '', message: '', priority: 'medium' });
+                try {
+                  await createSupportTicket({
+                    businessId: activeBiz.id,
+                    businessName: activeBiz.name,
+                    subject: supportForm.subject,
+                    message: supportForm.message,
+                    priority: supportForm.priority
+                  });
+                  setSupportForm({ subject: '', message: '', priority: 'medium' });
+                } catch (error) {
+                  showToast(error instanceof Error ? error.message : 'Unable to submit support request', 'error');
+                }
               }} className="space-y-4">
                 <div>
                   <label className="block text-xs font-bold text-gray-700 uppercase mb-1">Subject</label>
@@ -545,6 +549,22 @@ export const BusinessDashboard: React.FC = () => {
                   Submit Support Ticket
                 </button>
               </form>
+            </div>
+
+            <div className="space-y-3">
+              <h2 className="text-lg font-black text-[#08261B]">Your support requests</h2>
+              {tickets.filter(ticket => ticket.businessId === activeBiz.id).length === 0 ? (
+                <p className="rounded-2xl bg-white border border-gray-200 p-5 text-sm text-gray-500">No support requests submitted yet.</p>
+              ) : tickets.filter(ticket => ticket.businessId === activeBiz.id).map(ticket => (
+                <article key={ticket.id} className="rounded-2xl bg-white border border-gray-200 p-5 space-y-2">
+                  <div className="flex flex-wrap justify-between gap-2">
+                    <h3 className="font-bold text-[#08261B]">{ticket.subject}</h3>
+                    <span className="text-xs font-bold capitalize text-emerald-700">{ticket.status.replace('_', ' ')}</span>
+                  </div>
+                  <p className="text-sm text-gray-600">{ticket.message}</p>
+                  <p className="text-xs text-gray-400">Priority: {ticket.priority} · {new Date(ticket.createdAt).toLocaleString()}</p>
+                </article>
+              ))}
             </div>
           </div>
         )}
