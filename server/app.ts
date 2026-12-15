@@ -61,7 +61,40 @@ export function createApp(pool: pg.Pool) {
   app.set('trust proxy', trustProxyHops);
   app.disable('x-powered-by');
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
+
   app.use(express.json({ limit: '1mb' }));
+
+  // One transaction/connection per request keeps PostgreSQL RLS identity local.
+  app.use(async (req, res, next) => {
+    if (req.path === '/api/auth/register') return next();
+    if (typeof (pool as pg.Pool).connect !== 'function') {
+      req.db = pool;
+      return next();
+    }
+    let client: pg.PoolClient;
+    try {
+      client = await pool.connect();
+      await client.query('BEGIN');
+      req.db = client;
+    } catch (error) {
+      return next(error);
+    }
+    let finalized = false;
+    const finalize = async (commit: boolean) => {
+      if (finalized) return;
+      finalized = true;
+      try {
+        await client.query(commit ? 'COMMIT' : 'ROLLBACK');
+      } catch {
+        try { await client.query('ROLLBACK'); } catch { /* discard failed connection */ }
+      } finally {
+        client.release();
+      }
+    };
+    res.once('finish', () => { void finalize(res.statusCode < 500); });
+    res.once('close', () => { if (!res.writableFinished) void finalize(false); });
+    next();
+  });
 
   app.use((req, res, next) => {
     if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
@@ -80,7 +113,7 @@ export function createApp(pool: pg.Pool) {
     const token = readCookie(req, sessionCookie);
     if (!token) return next();
     try {
-      const result = await pool.query(
+      const result = await req.db!.query(
         `SELECT u.id,u.email,u.name,u.role,u.status
          FROM sessions s JOIN users u ON u.id=s.user_id
          WHERE s.id_hash=$1 AND s.expires_at>now()`,
@@ -89,6 +122,14 @@ export function createApp(pool: pg.Pool) {
       if (result.rows[0] && result.rows[0].status === 'active') req.user = result.rows[0];
     } catch {
       // Authentication is fail closed; the protected middleware will reject.
+    }
+    try {
+      await req.db!.query(
+        "SELECT set_config('amal.user_id',$1,true), set_config('amal.is_super_admin',$2,true)",
+        [req.user?.id || '', req.user?.role === 'super_admin' ? 'true' : 'false'],
+      );
+    } catch {
+      return next(new Error('Unable to establish database authorization context'));
     }
     next();
   });
@@ -110,7 +151,7 @@ export function createApp(pool: pg.Pool) {
       const businessId = req.params.businessId;
       if (!z.string().uuid().safeParse(businessId).success) return res.status(400).json({ error: 'Invalid business ID' });
       if (req.user.role === 'super_admin') return next();
-      const membership = await pool.query(
+      const membership = await req.db!.query(
         'SELECT role FROM business_memberships WHERE business_id=$1 AND user_id=$2',
         [businessId, req.user.id],
       );
@@ -154,10 +195,14 @@ export function createApp(pool: pg.Pool) {
          VALUES($1,$2,$3,'business_owner','active') RETURNING id`,
         [parsed.data.email.toLowerCase(), passwordHash, parsed.data.name],
       );
+      await client.query(
+        "SELECT set_config('amal.user_id',$1,true), set_config('amal.is_super_admin','false',true)",
+        [user.rows[0].id],
+      );
       const business = await client.query(
-        `INSERT INTO businesses(slug,name,category,status,phone,whatsapp,address,city)
-         VALUES($1,$2,$3,'pending',$4,$5,$6,'Jimma, Ethiopia') RETURNING id`,
-        [slug, parsed.data.businessName, parsed.data.category, parsed.data.phone || null, parsed.data.whatsapp || null, parsed.data.address || null],
+        `INSERT INTO businesses(slug,name,category,status,phone,whatsapp,address,city,created_by_user_id)
+         VALUES($1,$2,$3,'pending',$4,$5,$6,'Jimma, Ethiopia',$7) RETURNING id`,
+        [slug, parsed.data.businessName, parsed.data.category, parsed.data.phone || null, parsed.data.whatsapp || null, parsed.data.address || null, user.rows[0].id],
       );
       await client.query(
         `INSERT INTO business_memberships(business_id,user_id,role) VALUES($1,$2,'owner')`,
@@ -191,7 +236,7 @@ export function createApp(pool: pg.Pool) {
     const sourceIp = req.ip || req.socket.remoteAddress || 'unknown';
     const emailIpHash = hashLoginIdentifier('email-ip:' + normalizedEmail + ':' + sourceIp);
     const ipHash = hashLoginIdentifier('ip:' + sourceIp);
-    const throttle = await pool.query(
+    const throttle = await req.db!.query(
       'SELECT identifier_hash FROM login_attempt_limits WHERE identifier_hash=ANY($1::varchar[]) AND locked_until>now()',
       [[emailIpHash, ipHash]],
     );
@@ -200,14 +245,14 @@ export function createApp(pool: pg.Pool) {
       return res.status(429).json({ error: 'Too many login attempts. Please try again later.' });
     }
 
-    const result = await pool.query(
+    const result = await req.db!.query(
       'SELECT id,email,name,password_hash,role,status FROM users WHERE lower(email)=lower($1)',
       [parsed.data.email],
     );
     const user = result.rows[0];
     if (!user || user.status !== 'active' || !(await bcrypt.compare(parsed.data.password, user.password_hash))) {
       for (const [attemptKey, maximumAttempts] of [[emailIpHash, 10], [ipHash, 50]] as const) {
-        await pool.query(
+        await req.db!.query(
           `INSERT INTO login_attempt_limits(identifier_hash,max_attempts,failed_attempts,window_started_at)
            VALUES($1,$2,1,now())
            ON CONFLICT(identifier_hash) DO UPDATE SET
@@ -234,10 +279,10 @@ export function createApp(pool: pg.Pool) {
       return res.status(401).json({ error: 'Invalid email or password' });
     }
 
-    await pool.query('DELETE FROM login_attempt_limits WHERE identifier_hash=$1', [emailIpHash]);
+    await req.db!.query('DELETE FROM login_attempt_limits WHERE identifier_hash=$1', [emailIpHash]);
     const token = crypto.randomBytes(32).toString('hex');
     const expires = new Date(Date.now() + 12 * 60 * 60 * 1000);
-    await pool.query(
+    await req.db!.query(
       'INSERT INTO sessions(id_hash,user_id,expires_at) VALUES($1,$2,$3)',
       [hashToken(token), user.id, expires],
     );
@@ -247,7 +292,7 @@ export function createApp(pool: pg.Pool) {
 
   app.post('/api/auth/logout', requireAuth, async (req, res) => {
     const token = readCookie(req, sessionCookie);
-    if (token) await pool.query('DELETE FROM sessions WHERE id_hash=$1', [hashToken(token)]);
+    if (token) await req.db!.query('DELETE FROM sessions WHERE id_hash=$1', [hashToken(token)]);
     res.setHeader('Set-Cookie', serializeCookie(sessionCookie, '', { expires: new Date(0) }));
     res.status(204).end();
   });
@@ -259,7 +304,7 @@ export function createApp(pool: pg.Pool) {
     if (!parsed.success) return res.status(400).json({ error: 'Invalid email' });
 
     const email = parsed.data.email.trim().toLowerCase();
-    const result = await pool.query('SELECT id FROM users WHERE lower(email)=lower($1)', [email]);
+    const result = await req.db!.query('SELECT id FROM users WHERE lower(email)=lower($1)', [email]);
     const emailApiKey = process.env.RESET_EMAIL_API_KEY;
     const emailFrom = process.env.RESET_EMAIL_FROM;
     const appUrl = (process.env.APP_URL || '').replace(/\/$/, '');
@@ -268,11 +313,11 @@ export function createApp(pool: pg.Pool) {
     if (result.rows[0] && emailApiKey && emailFrom && appUrl.startsWith('https://')) {
       const token = crypto.randomBytes(32).toString('hex');
       const tokenHash = hashToken(token);
-      await pool.query(
+      await req.db!.query(
         'DELETE FROM password_reset_tokens WHERE user_id=$1 AND used_at IS NULL',
         [result.rows[0].id],
       );
-      await pool.query(
+      await req.db!.query(
         'INSERT INTO password_reset_tokens(id_hash,user_id,expires_at) VALUES($1,$2,$3)',
         [tokenHash, result.rows[0].id, new Date(Date.now() + 30 * 60 * 1000)],
       );
@@ -294,10 +339,10 @@ export function createApp(pool: pg.Pool) {
           }),
         });
         if (!delivery.ok) {
-          await pool.query('DELETE FROM password_reset_tokens WHERE id_hash=$1', [tokenHash]);
+          await req.db!.query('DELETE FROM password_reset_tokens WHERE id_hash=$1', [tokenHash]);
         }
       } catch {
-        await pool.query('DELETE FROM password_reset_tokens WHERE id_hash=$1', [tokenHash]);
+        await req.db!.query('DELETE FROM password_reset_tokens WHERE id_hash=$1', [tokenHash]);
       }
     }
 
@@ -337,14 +382,14 @@ export function createApp(pool: pg.Pool) {
   app.get('/api/public/menus/:slug', async (req, res) => {
     const slug = z.string().regex(/^[a-z0-9-]+$/).max(80).safeParse(req.params.slug);
     if (!slug.success) return res.status(404).json({ error: 'Menu unavailable' });
-    const business = await pool.query(
+    const business = await req.db!.query(
       `SELECT id,slug,name,tagline,category,status,address,city,phone,whatsapp,email,description,opening_hours,logo_url,cover_url,languages,theme
        FROM businesses WHERE slug=$1`,
       [slug.data],
     );
     if (!business.rows[0]) return res.status(404).json({ error: 'Menu not found' });
     if (business.rows[0].status !== 'active') return res.status(404).json({ error: 'Menu unavailable' });
-    const result = await pool.query(
+    const result = await req.db!.query(
       `SELECT c.id,c.name,c.description,c.display_order,c.is_active,
               COALESCE(json_agg(p ORDER BY p.display_order,p.created_at)
                 FILTER (WHERE p.id IS NOT NULL), '[]') AS products
@@ -398,7 +443,7 @@ export function createApp(pool: pg.Pool) {
   });
 
   app.get('/api/public/businesses', async (_req, res) => {
-    const result = await pool.query(
+    const result = await req.db!.query(
       `SELECT slug,name,tagline,category,address,city,phone,whatsapp,description,opening_hours,logo_url,cover_url,languages,theme
        FROM businesses WHERE status='active' ORDER BY created_at DESC LIMIT 100`,
     );
@@ -406,7 +451,7 @@ export function createApp(pool: pg.Pool) {
   });
 
   app.get('/api/me/businesses', requireAuth, async (req, res) => {
-    const result = await pool.query(
+    const result = await req.db!.query(
       `SELECT b.*, m.role AS membership_role
        FROM business_memberships m JOIN businesses b ON b.id=m.business_id
        WHERE m.user_id=$1 ORDER BY b.created_at DESC`,
@@ -416,7 +461,7 @@ export function createApp(pool: pg.Pool) {
   });
 
   app.get('/api/businesses/:businessId', requireAuth, requireBusinessOwner(), async (req, res) => {
-    const result = await pool.query('SELECT * FROM businesses WHERE id=$1', [req.params.businessId]);
+    const result = await req.db!.query('SELECT * FROM businesses WHERE id=$1', [req.params.businessId]);
     if (!result.rows[0]) return res.status(404).json({ error: 'Business not found' });
     res.json(result.rows[0]);
   });
@@ -433,7 +478,7 @@ export function createApp(pool: pg.Pool) {
       openingHours: z.string().max(1000).optional(),
     }).strict().safeParse(req.body);
     if (!parsed.success || Object.keys(parsed.data).length === 0) return res.status(400).json({ error: 'Invalid business profile update' });
-    const result = await pool.query(
+    const result = await req.db!.query(
       `UPDATE businesses SET name=COALESCE($2,name),tagline=COALESCE($3,tagline),
          phone=COALESCE($4,phone),whatsapp=COALESCE($5,whatsapp),address=COALESCE($6,address),
          description=COALESCE($7,description),opening_hours=COALESCE($8,opening_hours),updated_at=now()
@@ -447,7 +492,7 @@ export function createApp(pool: pg.Pool) {
   });
 
   app.get('/api/businesses/:businessId/categories', requireAuth, requireBusinessOwner(), async (req, res) => {
-    const result = await pool.query(
+    const result = await req.db!.query(
       'SELECT * FROM menu_categories WHERE business_id=$1 ORDER BY display_order,created_at',
       [req.params.businessId],
     );
@@ -461,7 +506,7 @@ export function createApp(pool: pg.Pool) {
       displayOrder: z.number().int().min(0).optional(),
     }).safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: 'Invalid category data' });
-    const result = await pool.query(
+    const result = await req.db!.query(
       `INSERT INTO menu_categories(business_id,name,description,display_order)
        VALUES($1,$2,$3,$4) RETURNING *`,
       [req.params.businessId, JSON.stringify(parsed.data.name), parsed.data.description ? JSON.stringify(parsed.data.description) : null, parsed.data.displayOrder || 0],
@@ -470,7 +515,7 @@ export function createApp(pool: pg.Pool) {
   });
 
   app.get('/api/businesses/:businessId/products', requireAuth, requireBusinessOwner(), async (req, res) => {
-    const result = await pool.query(
+    const result = await req.db!.query(
       'SELECT * FROM menu_products WHERE business_id=$1 ORDER BY display_order,created_at',
       [req.params.businessId],
     );
@@ -495,12 +540,12 @@ export function createApp(pool: pg.Pool) {
       displayOrder: z.number().int().min(0).optional(),
     }).safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: 'Invalid product data' });
-    const category = await pool.query(
+    const category = await req.db!.query(
       'SELECT 1 FROM menu_categories WHERE id=$1 AND business_id=$2',
       [parsed.data.categoryId, req.params.businessId],
     );
     if (category.rowCount === 0) return res.status(400).json({ error: 'Category does not belong to this business' });
-    const result = await pool.query(
+    const result = await req.db!.query(
       `INSERT INTO menu_products(business_id,category_id,name,description,price_etb,promotional_price_etb,image_url,video_url,is_available,is_recommended,is_popular,tags,ingredients,allergens,display_order)
        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING *`,
       [
@@ -524,7 +569,7 @@ export function createApp(pool: pg.Pool) {
       isActive: z.boolean().optional(),
     }).strict().safeParse(req.body);
     if (!parsed.success || Object.keys(parsed.data).length === 0) return res.status(400).json({ error: 'Invalid category update' });
-    const result = await pool.query(
+    const result = await req.db!.query(
       `UPDATE menu_categories SET
          name=COALESCE($3::jsonb,name),
          description=COALESCE($4::jsonb,description),
@@ -541,7 +586,7 @@ export function createApp(pool: pg.Pool) {
   });
 
   app.delete('/api/businesses/:businessId/categories/:categoryId', requireAuth, requireBusinessOwner(['owner', 'manager']), async (req, res) => {
-    const result = await pool.query(
+    const result = await req.db!.query(
       `DELETE FROM menu_categories c
        WHERE c.business_id=$1 AND c.id=$2
          AND NOT EXISTS (SELECT 1 FROM menu_products p WHERE p.business_id=c.business_id AND p.category_id=c.id)
@@ -549,7 +594,7 @@ export function createApp(pool: pg.Pool) {
       [req.params.businessId, req.params.categoryId],
     );
     if (result.rows[0]) return res.status(204).end();
-    const exists = await pool.query('SELECT 1 FROM menu_categories WHERE business_id=$1 AND id=$2', [req.params.businessId, req.params.categoryId]);
+    const exists = await req.db!.query('SELECT 1 FROM menu_categories WHERE business_id=$1 AND id=$2', [req.params.businessId, req.params.categoryId]);
     if (!exists.rowCount) return res.status(404).json({ error: 'Category not found' });
     return res.status(409).json({ error: 'Move or delete this category’s products before deleting the category' });
   });
@@ -572,9 +617,9 @@ export function createApp(pool: pg.Pool) {
       displayOrder: z.number().int().min(0),
     }).strict().safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: 'Invalid product update' });
-    const category = await pool.query('SELECT 1 FROM menu_categories WHERE id=$1 AND business_id=$2', [parsed.data.categoryId, req.params.businessId]);
+    const category = await req.db!.query('SELECT 1 FROM menu_categories WHERE id=$1 AND business_id=$2', [parsed.data.categoryId, req.params.businessId]);
     if (!category.rowCount) return res.status(400).json({ error: 'Category does not belong to this business' });
-    const result = await pool.query(
+    const result = await req.db!.query(
       `UPDATE menu_products SET category_id=$3,name=$4::jsonb,description=$5::jsonb,
          price_etb=$6,promotional_price_etb=$7,image_url=$8,video_url=$9,
          is_available=$10,is_recommended=$11,is_popular=$12,tags=$13::jsonb,
@@ -592,7 +637,7 @@ export function createApp(pool: pg.Pool) {
   });
 
   app.delete('/api/businesses/:businessId/products/:productId', requireAuth, requireBusinessOwner(['owner', 'manager']), async (req, res) => {
-    const result = await pool.query(
+    const result = await req.db!.query(
       'DELETE FROM menu_products WHERE business_id=$1 AND id=$2 RETURNING id',
       [req.params.businessId, req.params.productId],
     );
@@ -601,11 +646,11 @@ export function createApp(pool: pg.Pool) {
   });
 
   app.get('/api/businesses/:businessId/qr.svg', requireAuth, requireBusinessOwner(['owner', 'manager']), async (req, res) => {
-    const business = await pool.query('SELECT slug FROM businesses WHERE id=$1', [req.params.businessId]);
+    const business = await req.db!.query('SELECT slug FROM businesses WHERE id=$1', [req.params.businessId]);
     if (!business.rows[0]) return res.status(404).json({ error: 'Business not found' });
     const base = (process.env.APP_URL || 'http://localhost:3000').replace(/\/$/, '');
     const publicUrl = `${base}/m/${business.rows[0].slug}`;
-    await pool.query(
+    await req.db!.query(
       'INSERT INTO qr_codes(business_id,public_url,format,created_by) VALUES($1,$2,$3,$4)',
       [req.params.businessId, publicUrl, 'SVG', req.user?.id || null],
     );
@@ -613,11 +658,11 @@ export function createApp(pool: pg.Pool) {
   });
 
   app.get('/api/businesses/:businessId/qr.png', requireAuth, requireBusinessOwner(['owner', 'manager']), async (req, res) => {
-    const business = await pool.query('SELECT slug FROM businesses WHERE id=$1', [req.params.businessId]);
+    const business = await req.db!.query('SELECT slug FROM businesses WHERE id=$1', [req.params.businessId]);
     if (!business.rows[0]) return res.status(404).json({ error: 'Business not found' });
     const base = (process.env.APP_URL || 'http://localhost:3000').replace(/\/$/, '');
     const publicUrl = `${base}/m/${business.rows[0].slug}`;
-    await pool.query(
+    await req.db!.query(
       'INSERT INTO qr_codes(business_id,public_url,format,created_by) VALUES($1,$2,$3,$4)',
       [req.params.businessId, publicUrl, 'PNG', req.user?.id || null],
     );
@@ -626,7 +671,7 @@ export function createApp(pool: pg.Pool) {
   });
 
   app.get('/api/admin/businesses', requireAdmin, async (_req, res) => {
-    const result = await pool.query('SELECT * FROM businesses ORDER BY created_at DESC');
+    const result = await req.db!.query('SELECT * FROM businesses ORDER BY created_at DESC');
     res.json(result.rows);
   });
 
@@ -635,12 +680,12 @@ export function createApp(pool: pg.Pool) {
     if (!parsed.success) return res.status(400).json({ error: 'Invalid status' });
     const id = z.string().uuid().safeParse(req.params.businessId);
     if (!id.success) return res.status(400).json({ error: 'Invalid business ID' });
-    const result = await pool.query(
+    const result = await req.db!.query(
       'UPDATE businesses SET status=$1,updated_at=now() WHERE id=$2 RETURNING *',
       [parsed.data.status, id.data],
     );
     if (!result.rows[0]) return res.status(404).json({ error: 'Business not found' });
-    await pool.query(
+    await req.db!.query(
       'INSERT INTO audit_logs(actor_user_id,business_id,action,details) VALUES($1,$2,$3,$4)',
       [req.user?.id, id.data, 'BUSINESS_STATUS_CHANGED', JSON.stringify({ status: parsed.data.status })],
     );
