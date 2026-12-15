@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 
 type PaymentRequest = {
   id: string; business_id: string; business_name: string; business_slug: string;
-  requested_tier: 'PREMIUM' | 'PREMIUM++'; period_months: number; amount_etb: string | number;
+  requested_tier: 'STANDARD' | 'PREMIUM' | 'PREMIUM++'; period_months: number; amount_etb: string | number;
   provider: string; reference: string; screenshot_url?: string | null; created_at: string;
   submitted_by_name?: string; submitted_by_email?: string;
 };
