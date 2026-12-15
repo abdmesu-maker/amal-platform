@@ -260,7 +260,7 @@ export const PlatformLanding: React.FC = () => {
               <div className="space-y-6">
                 <div>
                   <span className="text-xs font-bold text-[#F5B82E] uppercase tracking-widest">PREMIUM</span>
-                  <div className="text-xl font-black text-white mt-2">Pricing on request</div>
+                  <div className="text-xl font-black text-white mt-2">Not available yet</div>
                   <p className="text-xs text-gray-300 mt-2">Planned growth tools. This plan is not available in the current MVP.</p>
                 </div>
                 <ul className="space-y-3 text-sm text-gray-200">
@@ -284,7 +284,7 @@ export const PlatformLanding: React.FC = () => {
               <div className="space-y-6">
                 <div>
                   <span className="text-xs font-bold text-emerald-700 uppercase tracking-widest">PREMIUM++</span>
-                  <div className="text-xl font-black text-[#08261B] mt-2">Pricing on request</div>
+                  <div className="text-xl font-black text-[#08261B] mt-2">Not available yet</div>
                   <p className="text-xs text-gray-600 mt-2">Planned advanced operating tools. This plan is not available in the current MVP.</p>
                 </div>
                 <ul className="space-y-3 text-sm text-gray-600">
