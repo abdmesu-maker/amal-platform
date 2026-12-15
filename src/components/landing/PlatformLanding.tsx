@@ -330,6 +330,9 @@ export const PlatformLanding: React.FC = () => {
               <input type="password" required placeholder="Password" value={loginForm.password}
                 onChange={e => setLoginForm({...loginForm, password: e.target.value})}
                 className="w-full px-4 py-3 rounded-xl border border-gray-300" />
+              <div className="text-right">
+                <a href="/reset-password" className="text-xs font-bold text-[#15803D] underline">Forgot password?</a>
+              </div>
               <div className="flex justify-end gap-3">
                 <button type="button" onClick={() => setLoginModalOpen(false)} className="px-5 py-3 rounded-xl bg-gray-100 font-bold">Cancel</button>
                 <button type="submit" className="px-6 py-3 rounded-xl bg-[#08261B] text-white font-bold">Sign In</button>
