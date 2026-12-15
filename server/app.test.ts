@@ -13,11 +13,13 @@ function createTestPool(options: { user?: any; membership?: boolean } = {}) {
   const pool = {
     async query(sql: string, params: any[] = []) {
       if (sql.includes('FROM login_attempt_limits')) {
-        return { rows: loginLocked ? [{ locked_until: new Date(Date.now() + 15 * 60 * 1000) }] : [], rowCount: loginLocked ? 1 : 0 };
+        return { rows: loginLocked ? [{ identifier_hash: 'locked' }] : [], rowCount: loginLocked ? 1 : 0 };
       }
       if (sql.includes('INSERT INTO login_attempt_limits')) {
-        failedLoginAttempts += 1;
-        if (failedLoginAttempts >= 10) loginLocked = true;
+        if (params[1] === 10) {
+          failedLoginAttempts += 1;
+          if (failedLoginAttempts >= 10) loginLocked = true;
+        }
         return { rows: [], rowCount: 1 };
       }
       if (sql.includes('FROM users WHERE lower(email)=lower($1)')) {
