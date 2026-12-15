@@ -249,3 +249,5 @@ PostgreSQL migration execution is **BLOCKED** because no `DATABASE_URL` or Postg
 - Live PostgreSQL staging smoke test passed. This does not constitute full application end-to-end, browser, RLS, or production verification.
 - Staging compute is a resource that may consume the account's included Free-plan allowance. Monitor usage; do not upgrade or incur paid usage without explicit approval.
 - Production Neon branch remains untouched. PR #2 remains draft and unmerged; `main` remains unchanged.
+
+- After the smoke test, the staging compute endpoint was explicitly suspended; its current state is `idle`. The staging branch remains ready and the database schema/data are preserved.
