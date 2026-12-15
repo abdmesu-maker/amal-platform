@@ -148,7 +148,7 @@ export const BusinessDashboard: React.FC = () => {
           >
             <Utensils className="w-4 h-4 text-[#F5B82E]" /> Menu Management ({bizProducts.length})
           </button>
-          {canGenerateQr && <button
+          {canGenerateQr && activeBiz.status === 'active' && <button
             onClick={() => setActiveTab('qr')}
             className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl font-bold transition-all ${activeTab === 'qr' ? 'bg-[#15803D] text-white shadow-lg' : 'text-gray-300 hover:bg-[#0F3D2E]'}`}
           >
@@ -179,8 +179,13 @@ export const BusinessDashboard: React.FC = () => {
               <div>
                 <h1 className="text-3xl font-black text-[#08261B]">{membershipRole === 'owner' ? 'Business Owner Dashboard' : membershipRole === 'manager' ? 'Business Manager Dashboard' : 'Staff Dashboard'}</h1>
                 <p className="text-sm text-gray-600">Manage the digital menu and QR access for {activeBiz.name}.</p>
+                {canGenerateQr && activeBiz.status !== 'active' && (
+                  <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-900">
+                    Your business menu is awaiting approval. You can prepare categories and products now; public menu access and QR downloads unlock after approval.
+                  </p>
+                )}
               </div>
-              {canGenerateQr && <button
+              {canGenerateQr && activeBiz.status === 'active' && <button
                 onClick={() => setActiveTab('qr')}
                 className="px-6 py-3 rounded-xl bg-[#08261B] text-white font-bold text-xs flex items-center gap-2 shadow-lg hover:bg-[#0F3D2E]"
               >
@@ -337,7 +342,7 @@ export const BusinessDashboard: React.FC = () => {
         )}
 
         {/* QR CODE GENERATOR TAB */}
-        {activeTab === 'qr' && canGenerateQr && (
+        {activeTab === 'qr' && canGenerateQr && activeBiz.status === 'active' && (
           <div className="space-y-8 animate-fade-in">
             <div>
               <h1 className="text-3xl font-black text-[#08261B]">Real QR Code Generator</h1>
