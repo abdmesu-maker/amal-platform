@@ -237,8 +237,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     Promise.all([
       api<any[]>(`/api/businesses/${activeBusinessId}/categories`),
       api<any[]>(`/api/businesses/${activeBusinessId}/products`),
+      api<any[]>(`/api/businesses/${activeBusinessId}/support-tickets`),
     ])
-      .then(([categoryRows, productRows]) => {
+      .then(([categoryRows, productRows, ticketRows]) => {
         if (cancelled) return;
         setCategories(categoryRows.map(row => ({
           id: row.id,
@@ -265,6 +266,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           ingredients: row.ingredients || { en: [], am: [], om: [] },
           allergens: Array.isArray(row.allergens) ? row.allergens : [],
           displayOrder: Number(row.display_order || 0),
+        })));
+        setTickets(ticketRows.map(row => ({
+          id: row.id, businessId: activeBusinessId,
+          businessName: businesses.find(item => item.id === activeBusinessId)?.name || '',
+          subject: row.subject, message: row.message, priority: row.priority,
+          status: row.status, createdAt: row.created_at,
         })));
       })
       .catch(error => {
@@ -400,8 +407,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!product) throw new Error('Product not found');
     await updateProduct({ ...product, isAvailable: !product.isAvailable });
   };
-  const createSupportTicket = async () => { throw new Error('Support ticket API is not enabled yet'); };
-  const updateTicketStatus = async () => { throw new Error('Ticket management API is not enabled yet'); };
+  const createSupportTicket = async (ticket: Omit<SupportTicket, 'id' | 'createdAt' | 'status'>) => {
+    const created = await api<any>(`/api/businesses/${ticket.businessId}/support-tickets`, {
+      method: 'POST',
+      body: JSON.stringify({ subject: ticket.subject, message: ticket.message, priority: ticket.priority }),
+    });
+    setTickets(previous => [{
+      ...ticket, id: created.id, createdAt: created.created_at, status: created.status,
+    }, ...previous]);
+    showToast('Support request submitted successfully', 'success');
+  };
+  const updateTicketStatus = async (ticketId: string, status: SupportTicket['status']) => {
+    await api(`/api/admin/support-tickets/${ticketId}`, {
+      method: 'PATCH', body: JSON.stringify({ status }),
+    });
+    setTickets(previous => previous.map(ticket => ticket.id === ticketId ? { ...ticket, status } : ticket));
+  };
 
   const toggleFavorite = (itemId: string) => {
     setFavorites(previous => previous.includes(itemId) ? previous.filter(id => id !== itemId) : [...previous, itemId]);
