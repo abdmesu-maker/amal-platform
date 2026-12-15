@@ -16,7 +16,7 @@ The public menu is available at `/m/<business-slug>`. Owner login is `/dashboard
 
 ## PostgreSQL
 
-Set `DATABASE_URL` to a PostgreSQL 14+ connection string. `npm run migrate` applies the SQL migrations in `server/migrations`.
+Set `DATABASE_URL` to the dedicated non-owner application-role PostgreSQL connection string. Set `MIGRATION_DATABASE_URL` to a separate owner/migration connection used only by `npm run migrate`; if omitted, migrations use `DATABASE_URL` (suitable for local development only). The migration command applies SQL files in `server/migrations`.
 
 No paid PostgreSQL, hosting, DNS, or payment infrastructure is provisioned by this repository. Provisioning requires approval.
 
@@ -46,7 +46,7 @@ No paid PostgreSQL, hosting, DNS, or payment infrastructure is provisioned by th
   REVOKE ALL ON TABLE schema_migrations FROM amal_app;
   ```
   
-  Configure the application `DATABASE_URL` with this role. Keep the migration owner URL separate and use it only for reviewed migrations. Review table grants as new tables are added. CI explicitly tests with a separate non-owner, non-bypass application role.
+  Configure the application `DATABASE_URL` with this role. Configure `MIGRATION_DATABASE_URL` with the migration-owner connection and use it only for reviewed migrations. Review table grants as new tables are added. CI explicitly tests with a separate non-owner, non-bypass application role.
 
 
 ## Backups
