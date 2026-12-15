@@ -38,7 +38,7 @@ export const PlatformLanding: React.FC = () => {
       status: 'pending',
       subscriptionTier: form.subscriptionTier,
       password: form.password,
-      subscriptionExpires: '2027-12-31',
+      subscriptionExpires: '',
       logoUrl: 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&q=80&w=400',
       coverUrl: 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&q=80&w=1200',
       description: form.description || 'Welcome to our digital menu.',
@@ -386,7 +386,7 @@ export const PlatformLanding: React.FC = () => {
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-gray-700 uppercase mb-1">Included Plan</label>
-                  <div className="w-full px-4 py-3 rounded-xl border border-gray-300 bg-gray-50 text-sm font-semibold text-[#08261B]">Standard — Not available yet</div>
+                  <div className="w-full px-4 py-3 rounded-xl border border-gray-300 bg-gray-50 text-sm font-semibold text-[#08261B]">Standard — Free forever</div>
                 </div>
               </div>
 
