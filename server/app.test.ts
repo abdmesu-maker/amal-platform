@@ -7,7 +7,7 @@ function hashToken(token: string) {
   return crypto.createHash('sha256').update(token).digest('hex');
 }
 
-function createTestPool(options: { user?: any; membership?: boolean; membershipRole?: 'owner' | 'manager' | 'staff' } = {}) {
+function createTestPool(options: { user?: any; membership?: boolean; membershipRole?: 'owner' | 'manager' | 'staff'; categoryBelongs?: boolean } = {}) {
   const loginLimits = new Map<string, { attempts: number; maximum: number; locked: boolean }>();
   const pool = {
     async query(sql: string, params: any[] = []) {
@@ -41,6 +41,15 @@ function createTestPool(options: { user?: any; membership?: boolean; membershipR
           return { rows: [options.user], rowCount: 1 };
         }
         return { rows: [], rowCount: 0 };
+      }
+      if (sql.includes('SELECT 1 FROM menu_categories WHERE id=$1 AND business_id=$2')) {
+        return { rows: options.categoryBelongs === false ? [] : [{ '?column?': 1 }], rowCount: options.categoryBelongs === false ? 0 : 1 };
+      }
+      if (sql.includes('UPDATE menu_categories SET')) {
+        return { rows: [{ id: params[1], business_id: params[0], name: params[2] }], rowCount: 1 };
+      }
+      if (sql.includes('UPDATE menu_products SET')) {
+        return { rows: [{ id: params[1], business_id: params[0], category_id: params[2] }], rowCount: 1 };
       }
       if (sql.includes('FROM business_memberships')) {
         return { rows: options.membership ? [{ role: options.membershipRole || 'owner' }] : [], rowCount: options.membership ? 1 : 0 };
@@ -168,6 +177,61 @@ describe('AMAL server security', () => {
       .delete('/api/businesses/00000000-0000-4000-8000-000000000001/products/00000000-0000-4000-8000-000000000002')
       .set('Cookie', 'amal_session=owner-token');
     expect(response.status).toBe(403);
+  });
+
+  it('allows managers to update a category within their business', async () => {
+    const app = createApp(createTestPool({
+      membership: true,
+      membershipRole: 'manager',
+      user: { id: 'u1', email: 'manager@example.com', name: 'Manager', role: 'business_owner', status: 'active' },
+    }));
+    const response = await request(app)
+      .patch('/api/businesses/00000000-0000-4000-8000-000000000001/categories/00000000-0000-4000-8000-000000000002')
+      .set('Cookie', 'amal_session=owner-token')
+      .send({ name: { en: 'Updated drinks' }, isActive: true });
+    expect(response.status).toBe(200);
+    expect(response.body.id).toBe('00000000-0000-4000-8000-000000000002');
+  });
+
+  it('rejects moving a product into another business’s category', async () => {
+    const app = createApp(createTestPool({
+      membership: true,
+      membershipRole: 'manager',
+      categoryBelongs: false,
+      user: { id: 'u1', email: 'manager@example.com', name: 'Manager', role: 'business_owner', status: 'active' },
+    }));
+    const response = await request(app)
+      .patch('/api/businesses/00000000-0000-4000-8000-000000000001/products/00000000-0000-4000-8000-000000000002')
+      .set('Cookie', 'amal_session=owner-token')
+      .send({
+        categoryId: '00000000-0000-4000-8000-000000000003',
+        name: { en: 'Coffee' }, description: { en: '' }, priceETB: 100,
+        promotionalPriceETB: null, imageUrl: null, videoUrl: null,
+        isAvailable: true, isRecommended: false, isPopular: false,
+        tags: [], ingredients: { en: [], am: [], om: [] }, allergens: [], displayOrder: 0,
+      });
+    expect(response.status).toBe(400);
+    expect(response.body.error).toContain('does not belong');
+  });
+
+  it('allows managers to update a product in their business', async () => {
+    const app = createApp(createTestPool({
+      membership: true,
+      membershipRole: 'manager',
+      user: { id: 'u1', email: 'manager@example.com', name: 'Manager', role: 'business_owner', status: 'active' },
+    }));
+    const response = await request(app)
+      .patch('/api/businesses/00000000-0000-4000-8000-000000000001/products/00000000-0000-4000-8000-000000000002')
+      .set('Cookie', 'amal_session=owner-token')
+      .send({
+        categoryId: '00000000-0000-4000-8000-000000000003',
+        name: { en: 'Coffee' }, description: { en: '' }, priceETB: 100,
+        promotionalPriceETB: null, imageUrl: null, videoUrl: null,
+        isAvailable: true, isRecommended: false, isPopular: false,
+        tags: [], ingredients: { en: [], am: [], om: [] }, allergens: [], displayOrder: 0,
+      });
+    expect(response.status).toBe(200);
+    expect(response.body.id).toBe('00000000-0000-4000-8000-000000000002');
   });
 
   it('allows a verified member of the requested business', async () => {
