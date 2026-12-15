@@ -73,24 +73,29 @@ export const BusinessDashboard: React.FC = () => {
     setCatModalOpen(false);
   };
 
-  const handleAddProduct = (e: React.FormEvent) => {
+  const handleSaveProduct = async (e: React.FormEvent) => {
     e.preventDefault();
-    addProduct({
+    const existing = bizProducts.find(item => item.id === editingProductId);
+    const product = {
       businessId: activeBiz.id,
-      categoryId: prodForm.categoryId || bizCategories[0]?.id || 'c1',
+      categoryId: prodForm.categoryId || bizCategories[0]?.id || '',
       name: { en: prodForm.nameEn, am: prodForm.nameAm || prodForm.nameEn, om: prodForm.nameOm || prodForm.nameEn },
       description: { en: prodForm.descEn, am: prodForm.descAm || prodForm.descEn, om: prodForm.descOm || prodForm.descEn },
       priceETB: Number(prodForm.priceETB),
       promotionalPriceETB: prodForm.promoPriceETB ? Number(prodForm.promoPriceETB) : undefined,
       image: prodForm.image,
       videoUrl: prodForm.videoUrl || undefined,
-      isAvailable: true,
+      isAvailable: existing?.isAvailable ?? true,
       isRecommended: prodForm.isRecommended,
       isPopular: prodForm.isPopular,
-      tags: prodForm.tags.split(',').map(t => t.trim()),
-      ingredients: { en: ['Teff', 'Spices'], am: ['ጤፍ', 'ቅመም'], om: ['Teff', 'Qamamii'] },
-      displayOrder: bizProducts.length + 1
-    });
+      tags: prodForm.tags.split(',').map(t => t.trim()).filter(Boolean),
+      ingredients: existing?.ingredients || { en: [], am: [], om: [] },
+      allergens: existing?.allergens || [],
+      displayOrder: existing?.displayOrder ?? bizProducts.length + 1,
+    };
+    if (editingProductId && existing) await updateProduct({ ...product, id: existing.id });
+    else await addProduct(product);
+    setEditingProductId(null);
     setProdModalOpen(false);
   };
 
