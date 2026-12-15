@@ -446,7 +446,7 @@ export function createApp(pool: pg.Pool) {
 
   app.get('/api/public/businesses', async (req, res) => {
     const result = await req.db!.query(
-      `SELECT slug,name,tagline,category,address,city,phone,whatsapp,description,opening_hours,logo_url,cover_url,languages,theme
+      `SELECT id,slug,name,tagline,category,address,city,phone,whatsapp,description,opening_hours,logo_url,cover_url,languages,theme,created_at
        FROM businesses WHERE status='active' ORDER BY created_at DESC LIMIT 100`,
     );
     res.json(result.rows);
