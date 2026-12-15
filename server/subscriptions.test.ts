@@ -79,7 +79,7 @@ describe('AMAL manual subscription verification', () => {
     const response = await request(createApp(pool as any))
       .patch(`/api/admin/subscription-payments/${paymentId}/review`)
       .set('Cookie', 'amal_session=admin-token')
-      .send({ decision: 'verify', verificationNote: 'Confirmed against provider statement TX-12345' });
+      .send({ decision: 'verify', verificationNote: 'Confirmed against provider statement TX-12345', independentlyVerified: true });
 
     expect(response.status).toBe(200);
     expect(response.body.subscriptionActivated).toBe(true);
