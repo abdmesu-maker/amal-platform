@@ -262,7 +262,7 @@ export function createApp(pool: pg.Pool) {
     const result = await pool.query('SELECT id FROM users WHERE lower(email)=lower($1)', [email]);
     const emailApiKey = process.env.RESET_EMAIL_API_KEY;
     const emailFrom = process.env.RESET_EMAIL_FROM;
-    const appUrl = (process.env.APP_URL || '').replace(/\\/$/, '');
+    const appUrl = (process.env.APP_URL || '').replace(/\/$/, '');
 
     // Do not mint an unusable reset token when email delivery is not configured.
     if (result.rows[0] && emailApiKey && emailFrom && appUrl.startsWith('https://')) {
