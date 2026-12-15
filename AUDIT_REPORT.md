@@ -273,3 +273,20 @@ PostgreSQL migration execution is **BLOCKED** because no `DATABASE_URL` or Postg
 - The integration suite is skipped safely in developer environments where `DATABASE_URL` is not set; CI always supplies an isolated throwaway PostgreSQL database.
 - GitHub Actions run 49658541895 passed: TypeScript validation, all 28 tests across the unit and real-PostgreSQL suites, all three migrations, production frontend build, and dependency audit (zero reported vulnerabilities).
 - The PostgreSQL service container is ephemeral and is stopped at the end of the CI job. No Neon production data or credentials are used by CI.
+
+
+## PostgreSQL Row-Level Security — 2026-12-16
+
+- Added migration `004_tenant_row_level_security.sql` with 23 policies across businesses, business memberships, menu categories, menu products, subscriptions, subscription payments, audit logs, and QR codes.
+- Added transaction-local database identity context (`amal.user_id`, `amal.is_super_admin`) and one checked-out PostgreSQL connection per API request. Requests commit/rollback and release the same connection after the response, preventing pooled-connection identity leakage.
+- Registration now binds pending business ownership to the registering user before creating the owner membership and default Standard subscription.
+- Added a separate `MIGRATION_DATABASE_URL` option. The web server uses the non-owner application `DATABASE_URL`; the migration runner can use a separate owner credential.
+- CI creates an isolated `amal_app` role with `NOSUPERUSER NOBYPASSRLS`, applies migrations to ephemeral PostgreSQL 16, and runs the API/integration suite through that role.
+- Added integration checks for unscoped tenant reads and attempted cross-business membership escalation.
+- GitHub Actions run 49660731370 passed: TypeScript validation, all 30 tests (21 unit/security + 9 PostgreSQL integration), migrations 001–004, production frontend build, and dependency audit (zero reported vulnerabilities).
+- Applied migration 004 to the isolated Neon staging branch `amal-staging` (`br-broad-moon-awxhzov2`) only. Created a least-privilege `amal_app` role on staging; verified `rolsuper=false`, `rolbypassrls=false`, `rolcreaterole=false`, and `rolcreatedb=false`.
+- Live staging role checks verified that the owner sees its own tenant, cannot see a suspended second tenant or its menu category, can write within its own tenant, and cannot grant itself membership in the second tenant.
+- All temporary staging test rows were deleted and verified absent. Staging compute `ep-green-frog-awp69uo1` was suspended after verification (state: idle).
+- Production Neon was not changed. The staging `amal_app` credential is not wired into any deployment.
+
+**RLS status: implemented and verified in ephemeral CI PostgreSQL and isolated Neon staging using a non-owner, NOBYPASSRLS role. Production rollout still requires separate owner approval and production runtime credentials.**
