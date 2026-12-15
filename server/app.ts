@@ -446,7 +446,7 @@ export function createApp(pool: pg.Pool) {
     res.status(201).json(result.rows[0]);
   });
 
-  app.get('/api/businesses/:businessId/qr.svg', requireAuth, requireBusinessOwner(), async (req, res) => {
+  app.get('/api/businesses/:businessId/qr.svg', requireAuth, requireBusinessOwner(['owner', 'manager']), async (req, res) => {
     const business = await pool.query('SELECT slug FROM businesses WHERE id=$1', [req.params.businessId]);
     if (!business.rows[0]) return res.status(404).json({ error: 'Business not found' });
     const base = (process.env.APP_URL || 'http://localhost:3000').replace(/\/$/, '');
@@ -458,7 +458,7 @@ export function createApp(pool: pg.Pool) {
     res.type('image/svg+xml').send(await QRCode.toString(publicUrl, { type: 'svg', errorCorrectionLevel: 'H', margin: 2 }));
   });
 
-  app.get('/api/businesses/:businessId/qr.png', requireAuth, requireBusinessOwner(), async (req, res) => {
+  app.get('/api/businesses/:businessId/qr.png', requireAuth, requireBusinessOwner(['owner', 'manager']), async (req, res) => {
     const business = await pool.query('SELECT slug FROM businesses WHERE id=$1', [req.params.businessId]);
     if (!business.rows[0]) return res.status(404).json({ error: 'Business not found' });
     const base = (process.env.APP_URL || 'http://localhost:3000').replace(/\/$/, '');
