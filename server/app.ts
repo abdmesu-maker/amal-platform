@@ -382,6 +382,31 @@ export function createApp(pool: pg.Pool) {
     res.json(result.rows[0]);
   });
 
+
+  app.patch('/api/businesses/:businessId/profile', requireAuth, requireBusinessOwner(['owner']), async (req, res) => {
+    const parsed = z.object({
+      name: z.string().trim().min(2).max(255).optional(),
+      tagline: z.string().max(500).optional(),
+      phone: z.string().max(32).optional(),
+      whatsapp: z.string().max(32).optional(),
+      address: z.string().max(255).optional(),
+      description: z.string().max(2000).optional(),
+      openingHours: z.string().max(1000).optional(),
+    }).strict().safeParse(req.body);
+    if (!parsed.success || Object.keys(parsed.data).length === 0) return res.status(400).json({ error: 'Invalid business profile update' });
+    const result = await pool.query(
+      `UPDATE businesses SET name=COALESCE($2,name),tagline=COALESCE($3,tagline),
+         phone=COALESCE($4,phone),whatsapp=COALESCE($5,whatsapp),address=COALESCE($6,address),
+         description=COALESCE($7,description),opening_hours=COALESCE($8,opening_hours),updated_at=now()
+       WHERE id=$1 RETURNING *`,
+      [req.params.businessId, parsed.data.name ?? null, parsed.data.tagline ?? null,
+        parsed.data.phone ?? null, parsed.data.whatsapp ?? null, parsed.data.address ?? null,
+        parsed.data.description ?? null, parsed.data.openingHours ?? null],
+    );
+    if (!result.rows[0]) return res.status(404).json({ error: 'Business not found' });
+    res.json(result.rows[0]);
+  });
+
   app.get('/api/businesses/:businessId/categories', requireAuth, requireBusinessOwner(), async (req, res) => {
     const result = await pool.query(
       'SELECT * FROM menu_categories WHERE business_id=$1 ORDER BY display_order,created_at',
