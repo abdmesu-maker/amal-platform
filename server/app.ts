@@ -446,6 +446,91 @@ export function createApp(pool: pg.Pool) {
     res.status(201).json(result.rows[0]);
   });
 
+
+  app.patch('/api/businesses/:businessId/categories/:categoryId', requireAuth, requireBusinessOwner(['owner', 'manager']), async (req, res) => {
+    const parsed = z.object({
+      name: z.record(z.string(), z.string()).refine(value => Boolean(value.en)).optional(),
+      description: z.record(z.string(), z.string()).optional(),
+      displayOrder: z.number().int().min(0).optional(),
+      isActive: z.boolean().optional(),
+    }).strict().safeParse(req.body);
+    if (!parsed.success || Object.keys(parsed.data).length === 0) return res.status(400).json({ error: 'Invalid category update' });
+    const result = await pool.query(
+      `UPDATE menu_categories SET
+         name=COALESCE($3::jsonb,name),
+         description=COALESCE($4::jsonb,description),
+         display_order=COALESCE($5,display_order),
+         is_active=COALESCE($6,is_active)
+       WHERE business_id=$1 AND id=$2 RETURNING *`,
+      [req.params.businessId, req.params.categoryId,
+        parsed.data.name ? JSON.stringify(parsed.data.name) : null,
+        parsed.data.description ? JSON.stringify(parsed.data.description) : null,
+        parsed.data.displayOrder ?? null, parsed.data.isActive ?? null],
+    );
+    if (!result.rows[0]) return res.status(404).json({ error: 'Category not found' });
+    res.json(result.rows[0]);
+  });
+
+  app.delete('/api/businesses/:businessId/categories/:categoryId', requireAuth, requireBusinessOwner(['owner', 'manager']), async (req, res) => {
+    const result = await pool.query(
+      `DELETE FROM menu_categories c
+       WHERE c.business_id=$1 AND c.id=$2
+         AND NOT EXISTS (SELECT 1 FROM menu_products p WHERE p.business_id=c.business_id AND p.category_id=c.id)
+       RETURNING c.id`,
+      [req.params.businessId, req.params.categoryId],
+    );
+    if (result.rows[0]) return res.status(204).end();
+    const exists = await pool.query('SELECT 1 FROM menu_categories WHERE business_id=$1 AND id=$2', [req.params.businessId, req.params.categoryId]);
+    if (!exists.rowCount) return res.status(404).json({ error: 'Category not found' });
+    return res.status(409).json({ error: 'Move or delete this category’s products before deleting the category' });
+  });
+
+  app.patch('/api/businesses/:businessId/products/:productId', requireAuth, requireBusinessOwner(['owner', 'manager']), async (req, res) => {
+    const parsed = z.object({
+      categoryId: z.string().uuid(),
+      name: z.record(z.string(), z.string()).refine(value => Boolean(value.en)),
+      description: z.record(z.string(), z.string()),
+      priceETB: z.number().nonnegative(),
+      promotionalPriceETB: z.number().nonnegative().nullable(),
+      imageUrl: z.string().url().nullable(),
+      videoUrl: z.string().url().nullable(),
+      isAvailable: z.boolean(),
+      isRecommended: z.boolean(),
+      isPopular: z.boolean(),
+      tags: z.array(z.string()),
+      ingredients: z.record(z.string(), z.array(z.string())),
+      allergens: z.array(z.string()),
+      displayOrder: z.number().int().min(0),
+    }).strict().safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: 'Invalid product update' });
+    const category = await pool.query('SELECT 1 FROM menu_categories WHERE id=$1 AND business_id=$2', [parsed.data.categoryId, req.params.businessId]);
+    if (!category.rowCount) return res.status(400).json({ error: 'Category does not belong to this business' });
+    const result = await pool.query(
+      `UPDATE menu_products SET category_id=$3,name=$4::jsonb,description=$5::jsonb,
+         price_etb=$6,promotional_price_etb=$7,image_url=$8,video_url=$9,
+         is_available=$10,is_recommended=$11,is_popular=$12,tags=$13::jsonb,
+         ingredients=$14::jsonb,allergens=$15::jsonb,display_order=$16
+       WHERE business_id=$1 AND id=$2 RETURNING *`,
+      [req.params.businessId, req.params.productId, parsed.data.categoryId,
+        JSON.stringify(parsed.data.name), JSON.stringify(parsed.data.description), parsed.data.priceETB,
+        parsed.data.promotionalPriceETB, parsed.data.imageUrl, parsed.data.videoUrl,
+        parsed.data.isAvailable, parsed.data.isRecommended, parsed.data.isPopular,
+        JSON.stringify(parsed.data.tags), JSON.stringify(parsed.data.ingredients),
+        JSON.stringify(parsed.data.allergens), parsed.data.displayOrder],
+    );
+    if (!result.rows[0]) return res.status(404).json({ error: 'Product not found' });
+    res.json(result.rows[0]);
+  });
+
+  app.delete('/api/businesses/:businessId/products/:productId', requireAuth, requireBusinessOwner(['owner', 'manager']), async (req, res) => {
+    const result = await pool.query(
+      'DELETE FROM menu_products WHERE business_id=$1 AND id=$2 RETURNING id',
+      [req.params.businessId, req.params.productId],
+    );
+    if (!result.rows[0]) return res.status(404).json({ error: 'Product not found' });
+    res.status(204).end();
+  });
+
   app.get('/api/businesses/:businessId/qr.svg', requireAuth, requireBusinessOwner(['owner', 'manager']), async (req, res) => {
     const business = await pool.query('SELECT slug FROM businesses WHERE id=$1', [req.params.businessId]);
     if (!business.rows[0]) return res.status(404).json({ error: 'Business not found' });
