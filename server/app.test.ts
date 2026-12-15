@@ -8,19 +8,26 @@ function hashToken(token: string) {
 }
 
 function createTestPool(options: { user?: any; membership?: boolean } = {}) {
-  let failedLoginAttempts = 0;
-  let loginLocked = false;
+  const loginLimits = new Map<string, { attempts: number; maximum: number; locked: boolean }>();
   const pool = {
     async query(sql: string, params: any[] = []) {
       if (sql.includes('FROM login_attempt_limits')) {
-        return { rows: loginLocked ? [{ identifier_hash: 'locked' }] : [], rowCount: loginLocked ? 1 : 0 };
+        const identifiers = params[0] as string[];
+        const blocked = identifiers.some(identifier => loginLimits.get(identifier)?.locked);
+        return { rows: blocked ? [{ identifier_hash: 'locked' }] : [], rowCount: blocked ? 1 : 0 };
       }
       if (sql.includes('INSERT INTO login_attempt_limits')) {
-        if (params[1] === 10) {
-          failedLoginAttempts += 1;
-          if (failedLoginAttempts >= 10) loginLocked = true;
-        }
+        const identifier = params[0] as string;
+        const maximum = params[1] as number;
+        const previous = loginLimits.get(identifier);
+        const attempts = (previous?.attempts || 0) + 1;
+        loginLimits.set(identifier, { attempts, maximum, locked: attempts >= maximum });
         return { rows: [], rowCount: 1 };
+      }
+      if (sql.includes('DELETE FROM login_attempt_limits')) {
+        const identifiers = params[0] as string[];
+        identifiers.forEach(identifier => loginLimits.delete(identifier));
+        return { rows: [], rowCount: identifiers.length };
       }
       if (sql.includes('FROM users WHERE lower(email)=lower($1)')) {
         return { rows: [], rowCount: 0 };
@@ -58,7 +65,7 @@ describe('AMAL server security', () => {
     expect(response.body).toEqual({ ok: true });
   });
 
-  it('throttles an email identifier after ten failed login attempts', async () => {
+  it('throttles an email and source-IP pair after ten failed login attempts', async () => {
     const app = createApp(createTestPool());
     for (let attempt = 0; attempt < 10; attempt += 1) {
       const response = await request(app)
@@ -70,6 +77,22 @@ describe('AMAL server security', () => {
     const lockedResponse = await request(app)
       .post('/api/auth/login')
       .send({ email: 'unknown@example.com', password: 'incorrect-password' });
+    expect(lockedResponse.status).toBe(429);
+    expect(lockedResponse.headers['retry-after']).toBe('900');
+  });
+
+  it('throttles a source IP after fifty failed attempts across different emails', async () => {
+    const app = createApp(createTestPool());
+    for (let attempt = 0; attempt < 50; attempt += 1) {
+      const response = await request(app)
+        .post('/api/auth/login')
+        .send({ email: `unknown${attempt}@example.com`, password: 'incorrect-password' });
+      expect(response.status).toBe(401);
+    }
+
+    const lockedResponse = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'another-user@example.com', password: 'incorrect-password' });
     expect(lockedResponse.status).toBe(429);
     expect(lockedResponse.headers['retry-after']).toBe('900');
   });
