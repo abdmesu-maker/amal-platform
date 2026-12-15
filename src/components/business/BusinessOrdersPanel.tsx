@@ -39,7 +39,11 @@ export const BusinessOrdersPanel: React.FC<{ businessId: string }> = ({ business
     }
   }, [businessId, filter]);
 
-  useEffect(() => { void loadOrders(); }, [loadOrders]);
+  useEffect(() => {
+    void loadOrders();
+    const refresh = window.setInterval(() => { void loadOrders(); }, 30000);
+    return () => window.clearInterval(refresh);
+  }, [loadOrders]);
 
   const updateStatus = async (orderId: string, status: string) => {
     setBusyId(orderId);
