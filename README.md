@@ -27,7 +27,7 @@ The current commercial MVP is **AMAL Digital Menu + QR**. It is intentionally na
 AMAL does not collect or hold customer payments. If a business takes payment for an order, the customer pays that business directly using the business's own payment methods. The current MVP does not implement ordering or payment processing.
 
 ### Release status
-The latest development branch has passed TypeScript validation, PostgreSQL migrations, unit/security and real-PostgreSQL integration tests, and the production frontend build in GitHub Actions. The isolated Neon staging branch has migrations 001–006 applied and verified. This is not a production deployment or a completed real-device acceptance test.
+The latest development branch has passed TypeScript validation, PostgreSQL migrations, unit/security and real-PostgreSQL integration tests, and the production frontend build in GitHub Actions. The isolated Neon staging branch has migrations 001–007 applied and verified. This is not a production deployment or a completed real-device acceptance test.
 
 Production launch remains blocked on owner-controlled hosting/database credentials, verified email sender configuration if password reset is required, final HTTPS/proxy configuration, mobile browser/QR acceptance testing, and explicit approval for production migration/deployment. No production database or live service is changed by this repository workflow.
 
@@ -54,7 +54,7 @@ No paid PostgreSQL, hosting, DNS, or payment infrastructure is provisioned by th
 ## Security
 
 - Passwords use bcrypt with cost 12.
-- Password-reset links are delivered through Resend only when `RESET_EMAIL_API_KEY`, `RESET_EMAIL_FROM`, and an HTTPS `APP_URL` are configured. Reset tokens are stored as SHA-256 hashes, expire after 30 minutes, and previous unused tokens are revoked when a new request is issued. No reset token is written to application logs. Until email delivery is configured, the API returns a generic response and does not create unusable reset tokens.
+- Password-reset requests and confirmation have a public reset screen; links are delivered through Resend only when `RESET_EMAIL_API_KEY`, `RESET_EMAIL_FROM`, and an HTTPS `APP_URL` are configured. Reset tokens are stored as SHA-256 hashes, expire after 30 minutes, and previous unused tokens are revoked when a new request is issued. No reset token is written to application logs. Until email delivery is configured, the API returns a generic response and does not create unusable reset tokens.
 - Sessions use opaque 256-bit cookies stored as SHA-256 hashes in PostgreSQL.
 - Protected business routes independently verify membership.
 - Super Admin routes verify the server-backed user role.
