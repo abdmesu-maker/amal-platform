@@ -95,8 +95,9 @@ export function createSubscriptionRouter(requireAuth: RequestHandler, requireAdm
     const parsed = z.object({
       decision: z.enum(['verify', 'reject']),
       verificationNote: z.string().trim().min(12).max(1000),
+      independentlyVerified: z.boolean().optional(),
     }).strict().safeParse(req.body);
-    if (!parsed.success) return res.status(400).json({ error: 'A decision and a meaningful independent verification note are required' });
+    if (!parsed.success || (parsed.data.decision === 'verify' && parsed.data.independentlyVerified !== true)) return res.status(400).json({ error: 'Approval requires an explicit independent-verification attestation and a review note' });
 
     const locked = await req.db!.query(
       `SELECT id,business_id,requested_tier,period_months,amount_etb,provider,reference,status
@@ -134,10 +135,13 @@ export function createSubscriptionRouter(requireAuth: RequestHandler, requireAdm
     const status = parsed.data.decision === 'verify' ? 'verified' : 'rejected';
     const updated = await req.db!.query(
       `UPDATE subscription_payments
-       SET status=$2,reviewed_by=$3,reviewed_at=now(),admin_note=$4
+       SET status=$2,reviewed_by=$3,reviewed_at=now(),admin_note=$4,
+           independently_verified=$5,
+           independently_verified_by=CASE WHEN $5 THEN $3 ELSE NULL END,
+           independently_verified_at=CASE WHEN $5 THEN now() ELSE NULL END
        WHERE id=$1 AND status='pending'
        RETURNING id,business_id,requested_tier,amount_etb,provider,reference,status,reviewed_at,admin_note`,
-      [payment.id, status, req.user!.id, parsed.data.verificationNote],
+      [payment.id, status, req.user!.id, parsed.data.verificationNote, parsed.data.decision === 'verify'],
     );
     if (!updated.rows[0]) return res.status(409).json({ error: 'Payment request was reviewed by another administrator' });
     await req.db!.query(
@@ -149,6 +153,7 @@ export function createSubscriptionRouter(requireAuth: RequestHandler, requireAdm
           paymentId: payment.id, tier: payment.requested_tier,
           amountETB: Number(payment.amount_etb), provider: payment.provider,
           reference: payment.reference, note: parsed.data.verificationNote,
+          independentlyVerified: parsed.data.decision === 'verify',
         })],
     );
     return res.json({ payment: updated.rows[0], subscriptionActivated: parsed.data.decision === 'verify' });
