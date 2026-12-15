@@ -1,0 +1,179 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import request from 'supertest';
+import crypto from 'node:crypto';
+import bcrypt from 'bcryptjs';
+import type pg from 'pg';
+import { createApp } from './app';
+import { createPool } from './db';
+
+const integrationEnabled = Boolean(process.env.DATABASE_URL);
+
+describe.skipIf(!integrationEnabled)('AMAL PostgreSQL integration', () => {
+  let pool: pg.Pool;
+  let app: ReturnType<typeof createApp>;
+  let businessA: string;
+  let businessB: string;
+  let ownerId: string;
+  let managerId: string;
+  let staffId: string;
+  let adminId: string;
+  let categoryA: string;
+  let categoryB: string;
+  let productA: string;
+
+  const ownerToken = 'integration-owner-session-token';
+  const managerToken = 'integration-manager-session-token';
+  const staffToken = 'integration-staff-session-token';
+  const adminToken = 'integration-admin-session-token';
+  const hash = (value: string) => crypto.createHash('sha256').update(value).digest('hex');
+
+  beforeAll(async () => {
+    pool = createPool();
+    app = createApp(pool);
+
+    const suffix = crypto.randomUUID().slice(0, 8);
+    const passwordHash = await bcrypt.hash('Integration-Test-Password-2026!', 4);
+
+    const owner = await pool.query(
+      "INSERT INTO users(email,password_hash,name,role,status) VALUES($1,$2,'Integration Owner','business_owner','active') RETURNING id",
+      [`owner-${suffix}@integration.amal.test`, passwordHash],
+    );
+    const manager = await pool.query(
+      "INSERT INTO users(email,password_hash,name,role,status) VALUES($1,$2,'Integration Manager','business_owner','active') RETURNING id",
+      [`manager-${suffix}@integration.amal.test`, passwordHash],
+    );
+    const staff = await pool.query(
+      "INSERT INTO users(email,password_hash,name,role,status) VALUES($1,$2,'Integration Staff','business_owner','active') RETURNING id",
+      [`staff-${suffix}@integration.amal.test`, passwordHash],
+    );
+    const admin = await pool.query(
+      "INSERT INTO users(email,password_hash,name,role,status) VALUES($1,$2,'Integration Admin','super_admin','active') RETURNING id",
+      [`admin-${suffix}@integration.amal.test`, passwordHash],
+    );
+    ownerId = owner.rows[0].id;
+    managerId = manager.rows[0].id;
+    staffId = staff.rows[0].id;
+    adminId = admin.rows[0].id;
+
+    const a = await pool.query(
+      "INSERT INTO businesses(slug,name,category,status,email) VALUES($1,'Integration Cafe A','cafe','active','private-a@amal.test') RETURNING id",
+      [`integration-cafe-a-${suffix}`],
+    );
+    const b = await pool.query(
+      "INSERT INTO businesses(slug,name,category,status,email) VALUES($1,'Integration Cafe B','cafe','active','private-b@amal.test') RETURNING id",
+      [`integration-cafe-b-${suffix}`],
+    );
+    businessA = a.rows[0].id;
+    businessB = b.rows[0].id;
+
+    await pool.query(
+      "INSERT INTO business_memberships(business_id,user_id,role) VALUES($1,$2,'owner'),($1,$3,'manager'),($1,$4,'staff')",
+      [businessA, ownerId, managerId, staffId],
+    );
+
+    const catA = await pool.query(
+      "INSERT INTO menu_categories(business_id,name) VALUES($1,$2::jsonb) RETURNING id",
+      [businessA, JSON.stringify({ en: 'Drinks' })],
+    );
+    const catB = await pool.query(
+      "INSERT INTO menu_categories(business_id,name) VALUES($1,$2::jsonb) RETURNING id",
+      [businessB, JSON.stringify({ en: 'Private menu category' })],
+    );
+    categoryA = catA.rows[0].id;
+    categoryB = catB.rows[0].id;
+
+    const product = await pool.query(
+      "INSERT INTO menu_products(business_id,category_id,name,price_etb) VALUES($1,$2,$3::jsonb,45) RETURNING id",
+      [businessA, categoryA, JSON.stringify({ en: 'Test Coffee' })],
+    );
+    productA = product.rows[0].id;
+
+    const sessionExpires = new Date(Date.now() + 60 * 60 * 1000);
+    await pool.query(
+      'INSERT INTO sessions(id_hash,user_id,expires_at) VALUES($1,$2,$6),($3,$4,$6),($5,$7,$6),($8,$9,$6)',
+      [hash(ownerToken), ownerId, hash(managerToken), managerId, hash(staffToken), sessionExpires, staffId, hash(adminToken), adminId],
+    );
+  }, 30000);
+
+  afterAll(async () => {
+    if (!pool) return;
+    await pool.query(
+      'DELETE FROM audit_logs WHERE business_id=ANY($1::uuid[]) OR actor_user_id=ANY($2::uuid[])',
+      [[businessA, businessB].filter(Boolean), [ownerId, managerId, staffId, adminId].filter(Boolean)],
+    );
+    if (businessA || businessB) {
+      await pool.query('DELETE FROM businesses WHERE id=ANY($1::uuid[])', [[businessA, businessB].filter(Boolean)]);
+    }
+    if (ownerId || managerId || staffId || adminId) {
+      await pool.query('DELETE FROM users WHERE id=ANY($1::uuid[])', [[ownerId, managerId, staffId, adminId].filter(Boolean)]);
+    }
+    await pool.end();
+  });
+
+  it('serves only the active business public menu and omits private account fields', async () => {
+    const business = await pool.query('SELECT slug FROM businesses WHERE id=$1', [businessA]);
+    const response = await request(app).get(`/api/public/menus/${business.rows[0].slug}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body.categories.map((category: any) => category.id)).toContain(categoryA);
+    expect(response.body.categories.flatMap((category: any) => category.products).map((product: any) => product.id)).toContain(productA);
+    expect(response.body.categories.map((category: any) => category.id)).not.toContain(categoryB);
+    expect(response.body.business.email).toBeUndefined();
+    expect(JSON.stringify(response.body)).not.toContain('private-a@amal.test');
+  });
+
+  it('denies a member of one tenant from reading another tenant', async () => {
+    const response = await request(app)
+      .get(`/api/businesses/${businessB}/categories`)
+      .set('Cookie', `amal_session=${ownerToken}`);
+    expect(response.status).toBe(403);
+  });
+
+  it('allows a manager to create a category inside their own tenant', async () => {
+    const response = await request(app)
+      .post(`/api/businesses/${businessA}/categories`)
+      .set('Cookie', `amal_session=${managerToken}`)
+      .send({ name: { en: 'Hot Drinks', am: 'ሙቅ መጠጦች', om: 'Dhugaatii ho’aa' } });
+    expect(response.status).toBe(201);
+    expect(response.body.business_id).toBe(businessA);
+  });
+
+  it('rejects staff menu mutations against the real database', async () => {
+    const response = await request(app)
+      .post(`/api/businesses/${businessA}/categories`)
+      .set('Cookie', `amal_session=${staffToken}`)
+      .send({ name: { en: 'Unauthorized' } });
+    expect(response.status).toBe(403);
+  });
+
+  it('rejects a product assigned to another tenant category', async () => {
+    const response = await request(app)
+      .post(`/api/businesses/${businessA}/products`)
+      .set('Cookie', `amal_session=${managerToken}`)
+      .send({ categoryId: categoryB, name: { en: 'Invalid product' }, priceETB: 20 });
+    expect(response.status).toBe(400);
+  });
+
+  it('authenticates a real PostgreSQL user and creates a persistent session', async () => {
+    const email = await pool.query('SELECT email FROM users WHERE id=$1', [ownerId]);
+    const response = await request(app)
+      .post('/api/auth/login')
+      .send({ email: email.rows[0].email, password: 'Integration-Test-Password-2026!' });
+    expect(response.status).toBe(200);
+    expect(response.headers['set-cookie']?.[0]).toContain('amal_session=');
+    const me = await request(app).get('/api/auth/me').set('Cookie', response.headers['set-cookie'][0].split(';')[0]);
+    expect(me.status).toBe(200);
+    expect(me.body.id).toBe(ownerId);
+  });
+
+  it('keeps Super Admin APIs separate from normal business-owner permissions', async () => {
+    const ownerDenied = await request(app)
+      .get('/api/admin/businesses')
+      .set('Cookie', `amal_session=${ownerToken}`);
+    const adminAllowed = await request(app)
+      .get('/api/admin/businesses')
+      .set('Cookie', `amal_session=${adminToken}`);
+    expect(ownerDenied.status).toBe(403);
+    expect(adminAllowed.status).toBe(200);
+  });
+});
