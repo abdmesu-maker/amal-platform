@@ -251,3 +251,16 @@ PostgreSQL migration execution is **BLOCKED** because no `DATABASE_URL` or Postg
 - Production Neon branch remains untouched. PR #2 remains draft and unmerged; `main` remains unchanged.
 
 - After the smoke test, the staging compute endpoint was explicitly suspended; its current state is `idle`. The staging branch remains ready and the database schema/data are preserved.
+
+
+## Password-reset delivery implementation — 2026-12-16
+
+- Replaced development-only reset-token logging with a Resend email delivery integration using the provider's HTTPS API.
+- Reset tokens remain random, single-use, SHA-256 hashed in PostgreSQL, and expire after 30 minutes.
+- A new reset request revokes previous unused reset tokens for that user.
+- Failed email delivery removes the newly created token; no reset token is written to logs.
+- The reset endpoint keeps the same public response for known and unknown accounts.
+- When email credentials or an HTTPS application URL are not configured, no unusable reset token is created. The endpoint remains safe but password reset is not operational until the email provider settings are supplied.
+- Added automated tests for configured delivery and the unconfigured-provider behavior.
+- GitHub Actions run #90 passed TypeScript validation, all 21 Vitest/Supertest tests, and the Vite production build. Dependency audit reported zero vulnerabilities for this run.
+- Required environment values: `RESET_EMAIL_API_KEY`, `RESET_EMAIL_FROM`, and HTTPS `APP_URL`. The email provider/domain must be configured and verified by the project owner before sending real mail.
