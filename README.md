@@ -80,6 +80,18 @@ No paid PostgreSQL, hosting, DNS, or payment infrastructure is provisioned by th
   Configure the application `DATABASE_URL` with this role. Configure `MIGRATION_DATABASE_URL` with the migration-owner connection and use it only for reviewed migrations. Review table grants as new tables are added. CI explicitly tests with a separate non-owner, non-bypass application role.
 
 
+## Initial Super Admin account
+
+A fresh database does not contain a default administrator account. Create the first Super Admin once, from a trusted workstation, after applying migrations and before opening business registration to the public.
+
+1. Set `MIGRATION_DATABASE_URL` in a local, untracked environment file to the database-owner/migration connection. Do not use the web application's non-owner role for this bootstrap.
+2. Set `SUPER_ADMIN_EMAIL`, `SUPER_ADMIN_NAME`, and a unique `SUPER_ADMIN_PASSWORD` of at least 16 characters in that same private environment.
+3. Run `npm run admin:create`.
+4. Remove the three `SUPER_ADMIN_*` values from the environment immediately after successful creation. Keep the migration connection secret protected.
+5. Sign in through `/admin` and verify the account can approve a test business.
+
+The command is deliberately one-time: it refuses to run if an active Super Admin already exists, and it never promotes or overwrites an existing account. It does not print the password or store credentials in source control. Do not add a default/demo administrator or commit secrets.
+
 ## Backups
 
 Use provider-native point-in-time recovery where available. At minimum schedule a daily logical backup and test restoration quarterly.
