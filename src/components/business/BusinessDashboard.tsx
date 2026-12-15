@@ -165,7 +165,7 @@ export const BusinessDashboard: React.FC = () => {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
                 <h1 className="text-3xl font-black text-[#08261B]">{membershipRole === 'owner' ? 'Business Owner Dashboard' : membershipRole === 'manager' ? 'Business Manager Dashboard' : 'Staff Dashboard'}</h1>
-                <p className="text-sm text-gray-600">Track customer engagement, popular dishes, and QR code scans for {activeBiz.name}.</p>
+                <p className="text-sm text-gray-600">Manage the digital menu and QR access for {activeBiz.name}.</p>
               </div>
               {canGenerateQr && <button
                 onClick={() => setActiveTab('qr')}
@@ -175,36 +175,23 @@ export const BusinessDashboard: React.FC = () => {
               </button>}
             </div>
 
-            {/* Stats Cards */}
+            {/* Live inventory counts — engagement analytics are not enabled yet. */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-              
               <div className="bg-white p-6 rounded-2xl shadow-xl border border-gray-200 space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-gray-500 uppercase">Total Menu Views</span>
-                  <Eye className="w-5 h-5 text-emerald-600" />
-                </div>
-                <div className="text-3xl font-black text-[#08261B]">{activeBiz.stats.totalViews.toLocaleString()}</div>
-                <div className="text-xs text-emerald-600 font-semibold">+12% this week</div>
+                <span className="text-xs font-bold text-gray-500 uppercase">Menu Categories</span>
+                <div className="text-3xl font-black text-[#08261B]">{bizCategories.length.toLocaleString()}</div>
+                <div className="text-xs text-gray-500">Categories in this menu</div>
               </div>
-
               <div className="bg-white p-6 rounded-2xl shadow-xl border border-gray-200 space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-gray-500 uppercase">QR Code Scans</span>
-                  <QrCode className="w-5 h-5 text-blue-600" />
-                </div>
-                <div className="text-3xl font-black text-[#08261B]">{activeBiz.stats.qrScans.toLocaleString()}</div>
-                <div className="text-xs text-blue-600 font-semibold">Scanned from tables</div>
+                <span className="text-xs font-bold text-gray-500 uppercase">Menu Items</span>
+                <div className="text-3xl font-black text-[#08261B]">{bizProducts.length.toLocaleString()}</div>
+                <div className="text-xs text-gray-500">Products configured</div>
               </div>
-
               <div className="bg-white p-6 rounded-2xl shadow-xl border border-gray-200 space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-gray-500 uppercase">Customer Favorites</span>
-                  <Sparkles className="w-5 h-5 text-amber-500" />
-                </div>
-                <div className="text-3xl font-black text-[#08261B]">{activeBiz.stats.favoritesCount}</div>
-                <div className="text-xs text-amber-600 font-semibold">Saved by customers</div>
+                <span className="text-xs font-bold text-gray-500 uppercase">Available Items</span>
+                <div className="text-3xl font-black text-[#08261B]">{bizProducts.filter(item => item.isAvailable).length.toLocaleString()}</div>
+                <div className="text-xs text-gray-500">Currently marked available</div>
               </div>
-
             </div>
 
             {/* Popular Items Showcase */}
@@ -388,13 +375,13 @@ export const BusinessDashboard: React.FC = () => {
                 <div className="bg-white rounded-3xl p-8 shadow-xl border border-gray-200 space-y-4">
                   <h3 className="font-extrabold text-lg text-[#08261B]">Printable Table Tent Design</h3>
                   <p className="text-xs text-gray-600">
-                    Our QR codes are vector-encoded and guaranteed scannable by any Android or iOS camera without installing apps.
+                    QR codes are vector-encoded for scanning with standard Android and iOS camera apps.
                   </p>
 
                   <ul className="space-y-3 text-xs text-gray-700">
                     <li className="flex items-center gap-2">✓ Encodes direct URL: <code className="text-emerald-700 font-bold">amal.et/m/{activeBiz.slug}</code></li>
                     <li className="flex items-center gap-2">✓ High error correction level (H) for durable printing</li>
-                    <li className="flex items-center gap-2">✓ Real-time scan telemetry tracking</li>
+                    <li className="flex items-center gap-2">✓ Opens the public menu directly; no customer app or account required</li>
                   </ul>
                 </div>
               </div>
