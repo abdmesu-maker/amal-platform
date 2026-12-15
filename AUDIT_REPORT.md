@@ -225,4 +225,4 @@ PostgreSQL migration execution is **BLOCKED** because no `DATABASE_URL` or Postg
 - Added two profile authorization/update regression tests.
 - Latest test suite now contains 18 Vitest/Supertest tests.
 - GitHub Actions run #77 passed TypeScript validation, all tests, and the Vite production build for commit `427059e298ae0da3f2d1662fa8dced64fe08243a`.
-- The latest audit-report update and PR description must be checked against their own subsequent CI run before release.
+- GitHub Actions run #79 also passed on the audit-report update: TypeScript validation, all 18 tests, and the production build succeeded.
