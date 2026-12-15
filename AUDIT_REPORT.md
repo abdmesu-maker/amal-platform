@@ -290,3 +290,17 @@ PostgreSQL migration execution is **BLOCKED** because no `DATABASE_URL` or Postg
 - Production Neon was not changed. The staging `amal_app` credential is not wired into any deployment.
 
 **RLS status: implemented and verified in ephemeral CI PostgreSQL and isolated Neon staging using a non-owner, NOBYPASSRLS role. Production rollout still requires separate owner approval and production runtime credentials.**
+
+
+## Tenant membership policy hardening — 2026-12-16
+
+- Added migration `005_tenant_membership_policy_hardening.sql`.
+- Business owners can add manager/staff memberships and change manager/staff roles, but cannot promote a member to owner or delete the owner membership. Super Admin retains platform-level override.
+- Cross-business membership grants are denied at the database policy layer.
+- Staff can access menu content but cannot read business audit logs or QR management records; managers and owners can access those operational records.
+- Added live PostgreSQL integration coverage for owner staff invitations, blocked ownership escalation, blocked cross-tenant membership grants, and preservation of the owner membership.
+- GitHub Actions run 49661303958 passed: TypeScript validation, all 31 tests (21 unit/security + 10 live PostgreSQL integration), migrations 001–005, production frontend build, and dependency audit (zero reported vulnerabilities).
+- Applied migration 005 to the Neon staging branch only. Live staging role checks confirmed staff cannot read audit logs or QR records, managers can, owners can invite staff, cross-tenant grants and ownership escalation are rejected, and the owner membership cannot be deleted by its owner.
+- Staging test users, businesses, categories, audit records, and QR rows were removed and verified absent. The staging compute was suspended (idle).
+
+**Tenant RLS and membership hardening: verified in CI and Neon staging. Production remains unchanged and requires a separately approved rollout.**
