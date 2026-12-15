@@ -35,7 +35,7 @@ function cookieHeader(req: Request) {
 
 function readCookie(req: Request, name: string) {
   const prefix = `${name}=`;
-  const item = cookieHeader(req).split(';').map((value: any) => value.trim()).find((value: any) => value.startsWith(prefix));
+  const item = cookieHeader(req).split(';').map(value => value.trim()).find(value => value.startsWith(prefix));
   return item ? decodeURIComponent(item.slice(prefix.length)) : undefined;
 }
 
@@ -387,7 +387,7 @@ export function createApp(pool: pg.Pool) {
 
   app.post('/api/businesses/:businessId/categories', requireAuth, requireBusinessOwner(['owner', 'manager']), async (req, res) => {
     const parsed = z.object({
-      name: z.record(z.string(), z.string()).refine((value: any) => value.en),
+      name: z.record(z.string(), z.string()).refine(value => value.en),
       description: z.record(z.string(), z.string()).optional(),
       displayOrder: z.number().int().min(0).optional(),
     }).safeParse(req.body);
@@ -402,25 +402,17 @@ export function createApp(pool: pg.Pool) {
 
   app.patch('/api/businesses/:businessId/categories/:categoryId', requireAuth, requireBusinessOwner(['owner', 'manager']), async (req, res) => {
     const parsed = z.object({
-      name: z.record(z.string(), z.string()).refine((value: any) => value.en).optional(),
+      name: z.record(z.string(), z.string()).refine(value => value.en).optional(),
       description: z.record(z.string(), z.string()).optional(),
       displayOrder: z.number().int().min(0).optional(),
       isActive: z.boolean().optional(),
     }).strict().safeParse(req.body);
-    if (!parsed.success || Object.keys(parsed.data || {}).length === 0) return res.status(400).json({ error: 'Invalid category update' });
+    if (!parsed.success || Object.keys(parsed.data).length === 0) return res.status(400).json({ error: 'Invalid category update' });
+    const columns: Record<string, string> = { name: 'name', description: 'description', displayOrder: 'display_order', isActive: 'is_active' };
     const values: unknown[] = [req.params.businessId, req.params.categoryId];
-    const assignments: string[] = [];
-    const fields = [
-      ['name', 'name', (value: any) => JSON.stringify(value)],
-      ['description', 'description', (value: any) => JSON.stringify(value)],
-      ['displayOrder', 'display_order', (value: any) => value],
-      ['isActive', 'is_active', (value: any) => value],
-    ] as const;
-    for (const [input, column, transform] of fields) {
-      const value = parsed.data[input as keyof typeof parsed.data];
-      if (value !== undefined) {
-        values.push(transform(value));
-        assignments.push(column + '=, requireAuth, requireBusinessOwner(), async (req, res) => {
+    const assignments = Object.entries(parsed.data).map(([key, value]) => {
+      values.push(key === 'name' || key === 'description' ? JSON.stringify(value) : value);
+      return columns[key] + '=
     const result = await pool.query(
       'SELECT * FROM menu_products WHERE business_id=$1 ORDER BY display_order,created_at',
       [req.params.businessId],
@@ -431,7 +423,7 @@ export function createApp(pool: pg.Pool) {
   app.post('/api/businesses/:businessId/products', requireAuth, requireBusinessOwner(['owner', 'manager']), async (req, res) => {
     const parsed = z.object({
       categoryId: z.string().uuid(),
-      name: z.record(z.string(), z.string()).refine((value: any) => value.en),
+      name: z.record(z.string(), z.string()).refine(value => value.en),
       description: z.record(z.string(), z.string()).optional(),
       priceETB: z.number().nonnegative(),
       promotionalPriceETB: z.number().nonnegative().optional(),
@@ -469,7 +461,7 @@ export function createApp(pool: pg.Pool) {
   app.patch('/api/businesses/:businessId/products/:productId', requireAuth, requireBusinessOwner(['owner', 'manager']), async (req, res) => {
     const parsed = z.object({
       categoryId: z.string().uuid().optional(),
-      name: z.record(z.string(), z.string()).refine((value: any) => value.en).optional(),
+      name: z.record(z.string(), z.string()).refine(value => value.en).optional(),
       description: z.record(z.string(), z.string()).optional(),
       priceETB: z.number().nonnegative().optional(),
       promotionalPriceETB: z.number().nonnegative().nullable().optional(),
@@ -483,37 +475,22 @@ export function createApp(pool: pg.Pool) {
       allergens: z.array(z.string()).optional(),
       displayOrder: z.number().int().min(0).optional(),
     }).strict().safeParse(req.body);
-    if (!parsed.success || Object.keys(parsed.data || {}).length === 0) return res.status(400).json({ error: 'Invalid product update' });
+    if (!parsed.success || Object.keys(parsed.data).length === 0) return res.status(400).json({ error: 'Invalid product update' });
     if (parsed.data.categoryId) {
-      const category = await pool.query(
-        'SELECT 1 FROM menu_categories WHERE id=$1 AND business_id=$2',
-        [parsed.data.categoryId, req.params.businessId],
-      );
+      const category = await pool.query('SELECT 1 FROM menu_categories WHERE id=$1 AND business_id=$2', [parsed.data.categoryId, req.params.businessId]);
       if (!category.rowCount) return res.status(400).json({ error: 'Category does not belong to this business' });
     }
-    const mapping = [
-      ['categoryId', 'category_id', (value: any) => value],
-      ['name', 'name', (value: any) => JSON.stringify(value)],
-      ['description', 'description', (value: any) => JSON.stringify(value)],
-      ['priceETB', 'price_etb', (value: any) => value],
-      ['promotionalPriceETB', 'promotional_price_etb', (value: any) => value],
-      ['imageUrl', 'image_url', (value: any) => value],
-      ['videoUrl', 'video_url', (value: any) => value],
-      ['isAvailable', 'is_available', (value: any) => value],
-      ['isRecommended', 'is_recommended', (value: any) => value],
-      ['isPopular', 'is_popular', (value: any) => value],
-      ['tags', 'tags', (value: any) => JSON.stringify(value)],
-      ['ingredients', 'ingredients', (value: any) => JSON.stringify(value)],
-      ['allergens', 'allergens', (value: any) => JSON.stringify(value)],
-      ['displayOrder', 'display_order', (value: any) => value],
-    ] as const;
+    const columns: Record<string, string> = {
+      categoryId: 'category_id', name: 'name', description: 'description', priceETB: 'price_etb',
+      promotionalPriceETB: 'promotional_price_etb', imageUrl: 'image_url', videoUrl: 'video_url',
+      isAvailable: 'is_available', isRecommended: 'is_recommended', isPopular: 'is_popular',
+      tags: 'tags', ingredients: 'ingredients', allergens: 'allergens', displayOrder: 'display_order',
+    };
+    const jsonFields = new Set(['name', 'description', 'tags', 'ingredients', 'allergens']);
     const values: unknown[] = [req.params.businessId, req.params.productId];
-    const assignments: string[] = [];
-    for (const [input, column, transform] of mapping) {
-      const value = parsed.data[input as keyof typeof parsed.data];
-      if (value !== undefined) {
-        values.push(transform(value));
-        assignments.push(column + '=, requireAuth, requireBusinessOwner(['owner', 'manager']), async (req, res) => {
+    const assignments = Object.entries(parsed.data).map(([key, value]) => {
+      values.push(jsonFields.has(key) ? JSON.stringify(value) : value);
+      return columns[key] + '=
     const business = await pool.query('SELECT slug FROM businesses WHERE id=$1', [req.params.businessId]);
     if (!business.rows[0]) return res.status(404).json({ error: 'Business not found' });
     const base = (process.env.APP_URL || 'http://localhost:3000').replace(/\/$/, '');
@@ -563,9 +540,8 @@ export function createApp(pool: pg.Pool) {
   app.use('/api', (_req, res) => res.status(404).json({ error: 'API route not found' }));
   return app;
 }
- + values.length);
-      }
-    }
+ + values.length;
+    });
     const result = await pool.query(
       'UPDATE menu_categories SET ' + assignments.join(',') + ' WHERE business_id=$1 AND id=$2 RETURNING *',
       values,
@@ -575,15 +551,9 @@ export function createApp(pool: pg.Pool) {
   });
 
   app.delete('/api/businesses/:businessId/categories/:categoryId', requireAuth, requireBusinessOwner(['owner', 'manager']), async (req, res) => {
-    const category = await pool.query(
-      'SELECT id FROM menu_categories WHERE business_id=$1 AND id=$2',
-      [req.params.businessId, req.params.categoryId],
-    );
+    const category = await pool.query('SELECT id FROM menu_categories WHERE business_id=$1 AND id=$2', [req.params.businessId, req.params.categoryId]);
     if (!category.rows[0]) return res.status(404).json({ error: 'Category not found' });
-    const products = await pool.query(
-      'SELECT 1 FROM menu_products WHERE business_id=$1 AND category_id=$2 LIMIT 1',
-      [req.params.businessId, req.params.categoryId],
-    );
+    const products = await pool.query('SELECT 1 FROM menu_products WHERE business_id=$1 AND category_id=$2 LIMIT 1', [req.params.businessId, req.params.categoryId]);
     if (products.rowCount) return res.status(409).json({ error: 'Move or delete this category’s products before deleting the category' });
     await pool.query('DELETE FROM menu_categories WHERE business_id=$1 AND id=$2', [req.params.businessId, req.params.categoryId]);
     res.status(204).end();
@@ -600,7 +570,7 @@ export function createApp(pool: pg.Pool) {
   app.post('/api/businesses/:businessId/products', requireAuth, requireBusinessOwner(['owner', 'manager']), async (req, res) => {
     const parsed = z.object({
       categoryId: z.string().uuid(),
-      name: z.record(z.string(), z.string()).refine((value: any) => value.en),
+      name: z.record(z.string(), z.string()).refine(value => value.en),
       description: z.record(z.string(), z.string()).optional(),
       priceETB: z.number().nonnegative(),
       promotionalPriceETB: z.number().nonnegative().optional(),
@@ -685,9 +655,8 @@ export function createApp(pool: pg.Pool) {
   app.use('/api', (_req, res) => res.status(404).json({ error: 'API route not found' }));
   return app;
 }
- + values.length);
-      }
-    }
+ + values.length;
+    });
     const result = await pool.query(
       'UPDATE menu_products SET ' + assignments.join(',') + ' WHERE business_id=$1 AND id=$2 RETURNING *',
       values,
@@ -755,9 +724,8 @@ export function createApp(pool: pg.Pool) {
   app.use('/api', (_req, res) => res.status(404).json({ error: 'API route not found' }));
   return app;
 }
- + values.length);
-      }
-    }
+ + values.length;
+    });
     const result = await pool.query(
       'UPDATE menu_categories SET ' + assignments.join(',') + ' WHERE business_id=$1 AND id=$2 RETURNING *',
       values,
@@ -767,15 +735,9 @@ export function createApp(pool: pg.Pool) {
   });
 
   app.delete('/api/businesses/:businessId/categories/:categoryId', requireAuth, requireBusinessOwner(['owner', 'manager']), async (req, res) => {
-    const category = await pool.query(
-      'SELECT id FROM menu_categories WHERE business_id=$1 AND id=$2',
-      [req.params.businessId, req.params.categoryId],
-    );
+    const category = await pool.query('SELECT id FROM menu_categories WHERE business_id=$1 AND id=$2', [req.params.businessId, req.params.categoryId]);
     if (!category.rows[0]) return res.status(404).json({ error: 'Category not found' });
-    const products = await pool.query(
-      'SELECT 1 FROM menu_products WHERE business_id=$1 AND category_id=$2 LIMIT 1',
-      [req.params.businessId, req.params.categoryId],
-    );
+    const products = await pool.query('SELECT 1 FROM menu_products WHERE business_id=$1 AND category_id=$2 LIMIT 1', [req.params.businessId, req.params.categoryId]);
     if (products.rowCount) return res.status(409).json({ error: 'Move or delete this category’s products before deleting the category' });
     await pool.query('DELETE FROM menu_categories WHERE business_id=$1 AND id=$2', [req.params.businessId, req.params.categoryId]);
     res.status(204).end();
@@ -792,7 +754,7 @@ export function createApp(pool: pg.Pool) {
   app.post('/api/businesses/:businessId/products', requireAuth, requireBusinessOwner(['owner', 'manager']), async (req, res) => {
     const parsed = z.object({
       categoryId: z.string().uuid(),
-      name: z.record(z.string(), z.string()).refine((value: any) => value.en),
+      name: z.record(z.string(), z.string()).refine(value => value.en),
       description: z.record(z.string(), z.string()).optional(),
       priceETB: z.number().nonnegative(),
       promotionalPriceETB: z.number().nonnegative().optional(),
