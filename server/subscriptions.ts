@@ -6,7 +6,7 @@ const asyncRoute = (handler: (req: Request, res: Response, next: NextFunction) =
   (req, res, next) => { void handler(req, res, next).catch(next); };
 
 const paymentSchema = z.object({
-  requestedTier: z.enum(['PREMIUM', 'PREMIUM++']),
+  requestedTier: z.enum(['STANDARD', 'PREMIUM', 'PREMIUM++']),
   amountETB: z.number().positive().max(10000000),
   provider: z.enum(['TELEBIRR', 'CBE_BIRR', 'CBE_BANK', 'OTHER_BANK']),
   reference: z.string().trim().min(4).max(255),
