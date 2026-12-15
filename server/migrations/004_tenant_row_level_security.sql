@@ -147,6 +147,14 @@ CREATE POLICY subscriptions_write_admin ON subscriptions
   FOR ALL USING (amal_private.is_super_admin())
   WITH CHECK (amal_private.is_super_admin());
 
+DROP POLICY IF EXISTS subscriptions_insert_standard_owner ON subscriptions;
+CREATE POLICY subscriptions_insert_standard_owner ON subscriptions
+  FOR INSERT WITH CHECK (
+    tier = 'STANDARD'
+    AND status = 'pending'
+    AND amal_private.has_business_role(business_id, ARRAY['owner']::text[])
+  );
+
 DROP POLICY IF EXISTS subscription_payments_select_owner_admin ON subscription_payments;
 CREATE POLICY subscription_payments_select_owner_admin ON subscription_payments
   FOR SELECT USING (amal_private.has_business_role(business_id, ARRAY['owner']::text[]) OR amal_private.is_super_admin());
