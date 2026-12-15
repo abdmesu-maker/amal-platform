@@ -111,7 +111,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setRole('admin');
         api<any[]>('/api/admin/businesses').then(rows => setBusinesses(rows.map(row => ({
           id: row.id, slug: row.slug, name: row.name, tagline: row.tagline || '', category: row.category,
-          status: row.status as BusinessStatus, subscriptionTier: 'STANDARD' as SubscriptionTier, subscriptionExpires: '',
+          status: row.status as BusinessStatus, membershipRole: row.membership_role, subscriptionTier: 'STANDARD' as SubscriptionTier, subscriptionExpires: '',
           logoUrl: row.logo_url || '', coverUrl: row.cover_url || '', description: row.description || '',
           address: row.address || '', city: row.city || 'Jimma, Ethiopia', phone: row.phone || '',
           whatsapp: row.whatsapp || '', email: row.email || '', socialLinks: {},
