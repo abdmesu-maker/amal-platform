@@ -11,9 +11,11 @@
 - [x] PostgreSQL migrations apply in CI.
 - [x] Unit/security and real-PostgreSQL integration tests pass in CI.
 - [x] Production frontend build passes in CI.
-- [x] Migrations 001–006 applied to isolated Neon staging branch `amal-staging` and migration ledger checksums reconciled.
+- [x] Migrations 001–007 applied to isolated Neon staging branch `amal-staging` and migration ledger checksums reconciled.
 - [x] Staging application role verified as non-superuser and `NOBYPASSRLS`.
 - [x] Migration 006 promotional-price constraint validated; no invalid existing rows found.
+- [x] Migration 007 free Standard subscription activation behavior verified against business approval status.
+- [x] Password-reset request throttling regression test passes in CI.
 - [x] Staging smoke-test fixtures removed and compute endpoint suspended after verification.
 - [x] Public plan copy aligned to free-forever Standard; paid tiers shown as future releases.
 - [x] No production database writes or migrations; no production deployment or paid provisioning.
