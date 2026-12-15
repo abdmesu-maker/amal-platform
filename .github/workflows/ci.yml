@@ -79,6 +79,7 @@ jobs:
         run: npm test
         env:
           DATABASE_URL: postgres://amal_app:amal_app_test_password@localhost:5432/amal_test
+          TEST_ADMIN_DATABASE_URL: postgres://amal_test:amal_test_password@localhost:5432/amal_test
 
       - name: Build frontend
         run: npm run build
