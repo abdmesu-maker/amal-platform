@@ -270,7 +270,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const updateBusinessProfile = async (business: Business) => {
     if (!business.id) throw new Error('Business ID is unavailable');
-    throw new Error('Business profile update API is not enabled yet');
+    await api(`/api/businesses/${business.id}/profile`, {
+      method: 'PATCH',
+      body: JSON.stringify({
+        name: business.name, tagline: business.tagline, phone: business.phone,
+        whatsapp: business.whatsapp, address: business.address,
+        description: business.description, openingHours: business.openingHours,
+      }),
+    });
+    setBusinesses(previous => previous.map(item => item.id === business.id ? business : item));
   };
 
   const addCategory = async (category: Omit<MenuCategory, 'id'>) => {
