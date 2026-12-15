@@ -444,7 +444,7 @@ export function createApp(pool: pg.Pool) {
     return res.json({ business: safeBusiness, categories });
   });
 
-  app.get('/api/public/businesses', async (_req, res) => {
+  app.get('/api/public/businesses', async (req, res) => {
     const result = await req.db!.query(
       `SELECT slug,name,tagline,category,address,city,phone,whatsapp,description,opening_hours,logo_url,cover_url,languages,theme
        FROM businesses WHERE status='active' ORDER BY created_at DESC LIMIT 100`,
@@ -672,7 +672,7 @@ export function createApp(pool: pg.Pool) {
     res.type('image/png').send(png);
   });
 
-  app.get('/api/admin/businesses', requireAdmin, async (_req, res) => {
+  app.get('/api/admin/businesses', requireAdmin, async (req, res) => {
     const result = await req.db!.query('SELECT * FROM businesses ORDER BY created_at DESC');
     res.json(result.rows);
   });
