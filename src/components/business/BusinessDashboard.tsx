@@ -144,7 +144,7 @@ export const BusinessDashboard: React.FC = () => {
           <div className="space-y-8 animate-fade-in">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
-                <h1 className="text-3xl font-black text-[#08261B]">Business Owner Dashboard</h1>
+                <h1 className="text-3xl font-black text-[#08261B]">{membershipRole === 'owner' ? 'Business Owner Dashboard' : membershipRole === 'manager' ? 'Business Manager Dashboard' : 'Staff Dashboard'}</h1>
                 <p className="text-sm text-gray-600">Track customer engagement, popular dishes, and QR code scans for {activeBiz.name}.</p>
               </div>
               {canGenerateQr && <button
