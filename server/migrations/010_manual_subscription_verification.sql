@@ -28,3 +28,22 @@ CREATE INDEX IF NOT EXISTS idx_subscription_payments_review_queue
 CREATE UNIQUE INDEX IF NOT EXISTS uq_verified_subscription_payment_reference
   ON subscription_payments(lower(provider), lower(reference))
   WHERE status = 'verified' AND provider IS NOT NULL AND reference IS NOT NULL;
+
+ALTER TABLE subscription_payments
+  ADD COLUMN IF NOT EXISTS independently_verified boolean NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS independently_verified_by uuid REFERENCES users(id),
+  ADD COLUMN IF NOT EXISTS independently_verified_at timestamptz;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint WHERE conname = 'subscription_payments_verification_attestation_check'
+  ) THEN
+    ALTER TABLE subscription_payments
+      ADD CONSTRAINT subscription_payments_verification_attestation_check
+      CHECK (
+        independently_verified = false
+        OR (independently_verified_by IS NOT NULL AND independently_verified_at IS NOT NULL)
+      );
+  END IF;
+END $$;
