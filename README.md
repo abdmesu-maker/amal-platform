@@ -28,6 +28,9 @@ No paid PostgreSQL, hosting, DNS, or payment infrastructure is provisioned by th
 - Super Admin routes verify the server-backed user role.
 - Public menu responses contain no subscription, ownership, analytics, or owner account data.
 - Mutation requests reject a mismatched `Origin` header when configured.
+- Login throttling uses hashed email/IP identifiers and persistent PostgreSQL counters. Configure `TRUST_PROXY_HOPS` only after confirming the hosting proxy chain; keep it at `0` until the application is reachable only through the trusted proxy path. Never trust arbitrary forwarded headers or expose the app directly when a non-zero hop count is configured.
+- Database migrations are serialized with a PostgreSQL advisory lock and tracked by filename and SHA-256 checksum. Applied migration files must not be edited; create a new numbered migration instead.
+- Product/category writes are restricted by business membership role and tenant-scoped SQL predicates. A composite foreign key migration additionally enforces that each product and category belong to the same business.
 
 ## Backups
 
