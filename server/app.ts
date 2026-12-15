@@ -35,7 +35,7 @@ function cookieHeader(req: Request) {
 
 function readCookie(req: Request, name: string) {
   const prefix = `${name}=`;
-  const item = cookieHeader(req).split(';').map(value => value.trim()).find(value => value.startsWith(prefix));
+  const item = cookieHeader(req).split(';').map((value: any) => value.trim()).find((value: any) => value.startsWith(prefix));
   return item ? decodeURIComponent(item.slice(prefix.length)) : undefined;
 }
 
@@ -387,7 +387,7 @@ export function createApp(pool: pg.Pool) {
 
   app.post('/api/businesses/:businessId/categories', requireAuth, requireBusinessOwner(['owner', 'manager']), async (req, res) => {
     const parsed = z.object({
-      name: z.record(z.string(), z.string()).refine(value => value.en),
+      name: z.record(z.string(), z.string()).refine((value: any) => value.en),
       description: z.record(z.string(), z.string()).optional(),
       displayOrder: z.number().int().min(0).optional(),
     }).safeParse(req.body);
@@ -402,7 +402,7 @@ export function createApp(pool: pg.Pool) {
 
   app.patch('/api/businesses/:businessId/categories/:categoryId', requireAuth, requireBusinessOwner(['owner', 'manager']), async (req, res) => {
     const parsed = z.object({
-      name: z.record(z.string(), z.string()).refine(value => value.en).optional(),
+      name: z.record(z.string(), z.string()).refine((value: any) => value.en).optional(),
       description: z.record(z.string(), z.string()).optional(),
       displayOrder: z.number().int().min(0).optional(),
       isActive: z.boolean().optional(),
@@ -411,10 +411,10 @@ export function createApp(pool: pg.Pool) {
     const values: unknown[] = [req.params.businessId, req.params.categoryId];
     const assignments: string[] = [];
     const fields = [
-      ['name', 'name', value => JSON.stringify(value)],
-      ['description', 'description', value => JSON.stringify(value)],
-      ['displayOrder', 'display_order', value => value],
-      ['isActive', 'is_active', value => value],
+      ['name', 'name', (value: any) => JSON.stringify(value)],
+      ['description', 'description', (value: any) => JSON.stringify(value)],
+      ['displayOrder', 'display_order', (value: any) => value],
+      ['isActive', 'is_active', (value: any) => value],
     ] as const;
     for (const [input, column, transform] of fields) {
       const value = parsed.data[input as keyof typeof parsed.data];
@@ -431,7 +431,7 @@ export function createApp(pool: pg.Pool) {
   app.post('/api/businesses/:businessId/products', requireAuth, requireBusinessOwner(['owner', 'manager']), async (req, res) => {
     const parsed = z.object({
       categoryId: z.string().uuid(),
-      name: z.record(z.string(), z.string()).refine(value => value.en),
+      name: z.record(z.string(), z.string()).refine((value: any) => value.en),
       description: z.record(z.string(), z.string()).optional(),
       priceETB: z.number().nonnegative(),
       promotionalPriceETB: z.number().nonnegative().optional(),
@@ -469,7 +469,7 @@ export function createApp(pool: pg.Pool) {
   app.patch('/api/businesses/:businessId/products/:productId', requireAuth, requireBusinessOwner(['owner', 'manager']), async (req, res) => {
     const parsed = z.object({
       categoryId: z.string().uuid().optional(),
-      name: z.record(z.string(), z.string()).refine(value => value.en).optional(),
+      name: z.record(z.string(), z.string()).refine((value: any) => value.en).optional(),
       description: z.record(z.string(), z.string()).optional(),
       priceETB: z.number().nonnegative().optional(),
       promotionalPriceETB: z.number().nonnegative().nullable().optional(),
@@ -492,20 +492,20 @@ export function createApp(pool: pg.Pool) {
       if (!category.rowCount) return res.status(400).json({ error: 'Category does not belong to this business' });
     }
     const mapping = [
-      ['categoryId', 'category_id', value => value],
-      ['name', 'name', value => JSON.stringify(value)],
-      ['description', 'description', value => JSON.stringify(value)],
-      ['priceETB', 'price_etb', value => value],
-      ['promotionalPriceETB', 'promotional_price_etb', value => value],
-      ['imageUrl', 'image_url', value => value],
-      ['videoUrl', 'video_url', value => value],
-      ['isAvailable', 'is_available', value => value],
-      ['isRecommended', 'is_recommended', value => value],
-      ['isPopular', 'is_popular', value => value],
-      ['tags', 'tags', value => JSON.stringify(value)],
-      ['ingredients', 'ingredients', value => JSON.stringify(value)],
-      ['allergens', 'allergens', value => JSON.stringify(value)],
-      ['displayOrder', 'display_order', value => value],
+      ['categoryId', 'category_id', (value: any) => value],
+      ['name', 'name', (value: any) => JSON.stringify(value)],
+      ['description', 'description', (value: any) => JSON.stringify(value)],
+      ['priceETB', 'price_etb', (value: any) => value],
+      ['promotionalPriceETB', 'promotional_price_etb', (value: any) => value],
+      ['imageUrl', 'image_url', (value: any) => value],
+      ['videoUrl', 'video_url', (value: any) => value],
+      ['isAvailable', 'is_available', (value: any) => value],
+      ['isRecommended', 'is_recommended', (value: any) => value],
+      ['isPopular', 'is_popular', (value: any) => value],
+      ['tags', 'tags', (value: any) => JSON.stringify(value)],
+      ['ingredients', 'ingredients', (value: any) => JSON.stringify(value)],
+      ['allergens', 'allergens', (value: any) => JSON.stringify(value)],
+      ['displayOrder', 'display_order', (value: any) => value],
     ] as const;
     const values: unknown[] = [req.params.businessId, req.params.productId];
     const assignments: string[] = [];
@@ -600,7 +600,7 @@ export function createApp(pool: pg.Pool) {
   app.post('/api/businesses/:businessId/products', requireAuth, requireBusinessOwner(['owner', 'manager']), async (req, res) => {
     const parsed = z.object({
       categoryId: z.string().uuid(),
-      name: z.record(z.string(), z.string()).refine(value => value.en),
+      name: z.record(z.string(), z.string()).refine((value: any) => value.en),
       description: z.record(z.string(), z.string()).optional(),
       priceETB: z.number().nonnegative(),
       promotionalPriceETB: z.number().nonnegative().optional(),
@@ -792,7 +792,7 @@ export function createApp(pool: pg.Pool) {
   app.post('/api/businesses/:businessId/products', requireAuth, requireBusinessOwner(['owner', 'manager']), async (req, res) => {
     const parsed = z.object({
       categoryId: z.string().uuid(),
-      name: z.record(z.string(), z.string()).refine(value => value.en),
+      name: z.record(z.string(), z.string()).refine((value: any) => value.en),
       description: z.record(z.string(), z.string()).optional(),
       priceETB: z.number().nonnegative(),
       promotionalPriceETB: z.number().nonnegative().optional(),
