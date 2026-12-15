@@ -134,6 +134,59 @@ describe('AMAL server security', () => {
     expect(response.status).toBe(404);
   });
 
+  it('returns stable tenant-scoped category and product IDs for a public QR menu', async () => {
+    const categoryId = '00000000-0000-4000-8000-000000000010';
+    const productId = '00000000-0000-4000-8000-000000000020';
+    const queries: string[] = [];
+    const pool = {
+      async query(sql: string) {
+        queries.push(sql);
+        if (sql.includes('FROM businesses WHERE slug=$1')) {
+          return { rows: [{
+            id: '00000000-0000-4000-8000-000000000001',
+            slug: 'jimma-cafe',
+            name: 'Jimma Cafe',
+            category: 'Cafe',
+            status: 'active',
+          }], rowCount: 1 };
+        }
+        if (sql.includes('FROM menu_categories c')) {
+          return { rows: [{
+            id: categoryId,
+            name: { en: 'Drinks' },
+            description: {},
+            display_order: 0,
+            is_active: true,
+            products: [{
+              id: productId,
+              category_id: categoryId,
+              name: { en: 'Coffee' },
+              description: { en: 'Fresh coffee' },
+              price_etb: 45,
+              promotional_price_etb: null,
+              image_url: null,
+              video_url: null,
+              is_available: true,
+              is_recommended: false,
+              is_popular: false,
+              tags: [],
+              ingredients: {},
+              allergens: [],
+            }],
+          }], rowCount: 1 };
+        }
+        return { rows: [], rowCount: 0 };
+      },
+    };
+    const response = await request(createApp(pool as any)).get('/api/public/menus/jimma-cafe');
+
+    expect(response.status).toBe(200);
+    expect(response.body.categories[0].id).toBe(categoryId);
+    expect(response.body.categories[0].products[0].id).toBe(productId);
+    expect(response.body.categories[0].products[0].categoryId).toBe(categoryId);
+    expect(queries[1]).toContain('p.business_id=c.business_id');
+  });
+
   it('rejects normal owners from administrator APIs', async () => {
     const app = createApp(createTestPool({
       user: { id: 'u1', email: 'owner@example.com', name: 'Owner', role: 'business_owner', status: 'active' },
