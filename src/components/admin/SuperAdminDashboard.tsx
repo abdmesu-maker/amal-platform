@@ -11,8 +11,6 @@ export const SuperAdminDashboard: React.FC = () => {
   const totalBusinesses = businesses.length;
   const activeBusinesses = businesses.filter(b => b.status === 'active').length;
   const pendingBusinesses = businesses.filter(b => b.status === 'pending').length;
-  const totalViews = businesses.reduce((acc, b) => acc + b.stats.totalViews, 0);
-  const totalQrScans = businesses.reduce((acc, b) => acc + b.stats.qrScans, 0);
 
   const filteredBusinesses = businesses.filter(b => 
     b.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -272,16 +270,8 @@ export const SuperAdminDashboard: React.FC = () => {
                   </div>
 
                   <div className="pt-4 border-t border-gray-100 space-y-2">
-                    <label className="block text-xs font-bold text-gray-700 uppercase">Change Tier</label>
-                    <select
-                      value={biz.subscriptionTier}
-                      onChange={(e) => updateBusinessSubscription(biz.id, e.target.value as any, biz.subscriptionExpires)}
-                      className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs bg-white font-bold"
-                    >
-                      <option value="STANDARD">STANDARD</option>
-                      <option value="PREMIUM">PREMIUM</option>
-                      <option value="PREMIUM++">PREMIUM++</option>
-                    </select>
+                    <label className="block text-xs font-bold text-gray-700 uppercase">Plan changes</label>
+                    <p className="text-xs text-gray-600">Plan changes are disabled until manual subscription payment verification is implemented.</p>
                   </div>
                 </div>
               ))}
