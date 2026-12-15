@@ -146,12 +146,12 @@ export const BusinessDashboard: React.FC = () => {
                 <h1 className="text-3xl font-black text-[#08261B]">Business Owner Dashboard</h1>
                 <p className="text-sm text-gray-600">Track customer engagement, popular dishes, and QR code scans for {activeBiz.name}.</p>
               </div>
-              <button
+              {canGenerateQr && <button
                 onClick={() => setActiveTab('qr')}
                 className="px-6 py-3 rounded-xl bg-[#08261B] text-white font-bold text-xs flex items-center gap-2 shadow-lg hover:bg-[#0F3D2E]"
               >
                 <QrCode className="w-4 h-4 text-[#F5B82E]" /> Get Table QR Code
-              </button>
+              </button>}
             </div>
 
             {/* Stats Cards */}
@@ -380,6 +380,7 @@ export const BusinessDashboard: React.FC = () => {
                   <label className="block text-xs font-bold text-gray-700 uppercase mb-1">Business Name</label>
                   <input
                     type="text"
+                    disabled={!canManageMenu}
                     value={activeBiz.name}
                     onChange={e => updateBusinessProfile({...activeBiz, name: e.target.value})}
                     className="w-full px-4 py-3 rounded-xl border border-gray-300 text-sm font-bold"
@@ -390,6 +391,7 @@ export const BusinessDashboard: React.FC = () => {
                   <label className="block text-xs font-bold text-gray-700 uppercase mb-1">Tagline</label>
                   <input
                     type="text"
+                    disabled={!canManageMenu}
                     value={activeBiz.tagline}
                     onChange={e => updateBusinessProfile({...activeBiz, tagline: e.target.value})}
                     className="w-full px-4 py-3 rounded-xl border border-gray-300 text-sm"
@@ -421,18 +423,19 @@ export const BusinessDashboard: React.FC = () => {
                   <label className="block text-xs font-bold text-gray-700 uppercase mb-1">Address / Location</label>
                   <input
                     type="text"
+                    disabled={!canManageMenu}
                     value={activeBiz.address}
                     onChange={e => updateBusinessProfile({...activeBiz, address: e.target.value})}
                     className="w-full px-4 py-3 rounded-xl border border-gray-300 text-sm"
                   />
                 </div>
 
-                <button
+                {canManageMenu && <button
                   type="submit"
                   className="px-8 py-3.5 rounded-xl bg-[#08261B] hover:bg-[#0F3D2E] text-white font-bold text-sm shadow-lg"
                 >
                   Save Profile Changes
-                </button>
+                </button>}
               </form>
             </div>
           </div>
