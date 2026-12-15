@@ -1,0 +1,6 @@
+{
+  "name": "AMAL Digital Menu Platform",
+  "description": "Professional, modern, multi-tenant SaaS platform for digital menus and QR codes in Jimma, Ethiopia and beyond.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
