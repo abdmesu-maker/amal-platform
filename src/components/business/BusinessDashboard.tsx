@@ -237,7 +237,7 @@ export const BusinessDashboard: React.FC = () => {
                   + Add Category
                 </button>
                 <button
-                  onClick={() => setProdModalOpen(true)}
+                  onClick={() => { setEditingProductId(null); setProdForm({ ...prodForm, categoryId: bizCategories[0]?.id || '' }); setProdModalOpen(true); }}
                   className="px-5 py-2.5 rounded-xl bg-[#08261B] hover:bg-[#0F3D2E] text-white font-bold text-xs shadow-lg"
                 >
                   + Add Menu Item
@@ -291,7 +291,20 @@ export const BusinessDashboard: React.FC = () => {
                             </div>
                           </div>
 
-                          {canManageMenu && <div className="flex items-center gap-2">
+                          {canManageMenu && <div className="flex items-center gap-2"><button
+                              onClick={() => {
+                                setEditingProductId(item.id);
+                                setProdForm({
+                                  categoryId: item.categoryId, nameEn: item.name.en, nameAm: item.name.am, nameOm: item.name.om,
+                                  descEn: item.description.en, descAm: item.description.am, descOm: item.description.om,
+                                  priceETB: item.priceETB, promoPriceETB: item.promotionalPriceETB,
+                                  image: item.image, videoUrl: item.videoUrl || '',
+                                  isRecommended: item.isRecommended, isPopular: item.isPopular, tags: item.tags.join(', '),
+                                });
+                                setProdModalOpen(true);
+                              }}
+                              className="px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-100 text-blue-800"
+                            >Edit</button>
                             <button
                               onClick={() => toggleProductAvailability(item.id)}
                               className={`px-3 py-1.5 rounded-lg text-xs font-bold ${item.isAvailable ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}`}
@@ -420,6 +433,7 @@ export const BusinessDashboard: React.FC = () => {
                     <input
                       type="text"
                       value={activeBiz.phone}
+                      disabled={!isBusinessOwner}
                       onChange={e => updateBusinessProfile({...activeBiz, phone: e.target.value})}
                       className="w-full px-4 py-3 rounded-xl border border-gray-300 text-sm"
                     />
@@ -429,6 +443,7 @@ export const BusinessDashboard: React.FC = () => {
                     <input
                       type="text"
                       value={activeBiz.whatsapp}
+                      disabled={!isBusinessOwner}
                       onChange={e => updateBusinessProfile({...activeBiz, whatsapp: e.target.value})}
                       className="w-full px-4 py-3 rounded-xl border border-gray-300 text-sm"
                     />
@@ -575,8 +590,8 @@ export const BusinessDashboard: React.FC = () => {
       {canManageMenu && prodModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
           <div className="bg-white rounded-3xl max-w-lg w-full p-8 shadow-2xl space-y-6 max-h-[90vh] overflow-y-auto">
-            <h3 className="text-xl font-black text-[#08261B]">Add New Menu Item</h3>
-            <form onSubmit={handleAddProduct} className="space-y-4">
+            <h3 className="text-xl font-black text-[#08261B]">{editingProductId ? 'Edit Menu Item' : 'Add New Menu Item'}</h3>
+            <form onSubmit={handleSaveProduct} className="space-y-4">
               <div>
                 <label className="block text-xs font-bold text-gray-700 uppercase mb-1">Category</label>
                 <select
@@ -690,7 +705,7 @@ export const BusinessDashboard: React.FC = () => {
                   type="submit"
                   className="px-6 py-2.5 rounded-xl bg-[#08261B] text-white font-bold text-xs shadow-md"
                 >
-                  Add Menu Item
+                  {editingProductId ? 'Save Changes' : 'Add Menu Item'}
                 </button>
               </div>
             </form>
