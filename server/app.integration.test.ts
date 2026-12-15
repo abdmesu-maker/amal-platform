@@ -18,6 +18,7 @@ describe.skipIf(!integrationEnabled)('AMAL PostgreSQL integration', () => {
   let managerId: string;
   let staffId: string;
   let adminId: string;
+  let inviteeId: string;
   let categoryA: string;
   let categoryB: string;
   let productA: string;
@@ -56,6 +57,11 @@ describe.skipIf(!integrationEnabled)('AMAL PostgreSQL integration', () => {
     managerId = manager.rows[0].id;
     staffId = staff.rows[0].id;
     adminId = admin.rows[0].id;
+    const invitee = await setupPool.query(
+      "INSERT INTO users(email,password_hash,name,role,status) VALUES($1,$2,'Integration Invitee','business_owner','active') RETURNING id",
+      [`invitee-${suffix}@integration.amal.test`, passwordHash],
+    );
+    inviteeId = invitee.rows[0].id;
 
     const a = await setupPool.query(
       "INSERT INTO businesses(slug,name,category,status,email) VALUES($1,'Integration Cafe A','cafe','active','private-a@amal.test') RETURNING id",
@@ -101,7 +107,7 @@ describe.skipIf(!integrationEnabled)('AMAL PostgreSQL integration', () => {
     if (!pool) return;
     await setupPool.query(
       'DELETE FROM audit_logs WHERE business_id=ANY($1::uuid[]) OR actor_user_id=ANY($2::uuid[])',
-      [[businessA, businessB].filter(Boolean), [ownerId, managerId, staffId, adminId].filter(Boolean)],
+      [[businessA, businessB].filter(Boolean), [ownerId, managerId, staffId, adminId, inviteeId].filter(Boolean)],
     );
     if (businessA || businessB) {
       await setupPool.query('DELETE FROM businesses WHERE id=ANY($1::uuid[])', [[businessA, businessB].filter(Boolean)]);
@@ -191,6 +197,51 @@ describe.skipIf(!integrationEnabled)('AMAL PostgreSQL integration', () => {
         ),
       ).rejects.toMatchObject({ code: '42501' });
       await client.query('ROLLBACK');
+    } finally {
+      client.release();
+    }
+  });
+
+  it('allows owners to invite staff but blocks cross-tenant grants and ownership escalation', async () => {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query(
+        "SELECT set_config('amal.user_id',$1,true), set_config('amal.is_super_admin','false',true)",
+        [ownerId],
+      );
+      await client.query(
+        "INSERT INTO business_memberships(business_id,user_id,role) VALUES($1,$2,'staff')",
+        [businessA, inviteeId],
+      );
+
+      await client.query('SAVEPOINT ownership_escalation');
+      await expect(
+        client.query(
+          "UPDATE business_memberships SET role='owner' WHERE business_id=$1 AND user_id=$2",
+          [businessA, inviteeId],
+        ),
+      ).rejects.toMatchObject({ code: '42501' });
+      await client.query('ROLLBACK TO SAVEPOINT ownership_escalation');
+
+      await client.query('SAVEPOINT cross_tenant_grant');
+      await expect(
+        client.query(
+          "INSERT INTO business_memberships(business_id,user_id,role) VALUES($1,$2,'staff')",
+          [businessB, inviteeId],
+        ),
+      ).rejects.toMatchObject({ code: '42501' });
+      await client.query('ROLLBACK TO SAVEPOINT cross_tenant_grant');
+
+      const ownerRemoval = await client.query(
+        'DELETE FROM business_memberships WHERE business_id=$1 AND user_id=$2',
+        [businessA, ownerId],
+      );
+      expect(ownerRemoval.rowCount).toBe(0);
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
     } finally {
       client.release();
     }
