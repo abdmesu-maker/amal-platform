@@ -540,6 +540,14 @@ export function createApp(pool: pg.Pool) {
       ingredients: z.record(z.string(), z.array(z.string())).optional(),
       allergens: z.array(z.string()).optional(),
       displayOrder: z.number().int().min(0).optional(),
+    }).superRefine((value, ctx) => {
+      if (value.promotionalPriceETB !== undefined && value.promotionalPriceETB > value.priceETB) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['promotionalPriceETB'],
+          message: 'Promotional price cannot exceed the regular price',
+        });
+      }
     }).safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: 'Invalid product data' });
     const category = await req.db!.query(
@@ -617,7 +625,15 @@ export function createApp(pool: pg.Pool) {
       ingredients: z.record(z.string(), z.array(z.string())),
       allergens: z.array(z.string()),
       displayOrder: z.number().int().min(0),
-    }).strict().safeParse(req.body);
+    }).strict().superRefine((value, ctx) => {
+      if (value.promotionalPriceETB !== null && value.promotionalPriceETB > value.priceETB) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['promotionalPriceETB'],
+          message: 'Promotional price cannot exceed the regular price',
+        });
+      }
+    }).safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: 'Invalid product update' });
     const category = await req.db!.query('SELECT 1 FROM menu_categories WHERE id=$1 AND business_id=$2', [parsed.data.categoryId, req.params.businessId]);
     if (!category.rowCount) return res.status(400).json({ error: 'Category does not belong to this business' });
