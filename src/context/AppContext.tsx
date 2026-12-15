@@ -175,7 +175,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       })
       .then((payload: any) => {
         const publicBusiness: Business = {
-          id: '',
+          id: payload.business.slug,
           slug: payload.business.slug,
           name: payload.business.name,
           tagline: payload.business.tagline || '',
@@ -200,18 +200,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         };
         setBusinesses([publicBusiness]);
         setActiveBusinessId(publicBusiness.slug);
-        setCategories(payload.categories.map((category: any, categoryIndex: number) => ({
-          id: `category-${categoryIndex + 1}`,
-          businessId: publicBusiness.slug,
+        setCategories(payload.categories.map((category: any) => ({
+          id: category.id,
+          businessId: publicBusiness.id,
           name: category.name,
           description: category.description,
           displayOrder: category.displayOrder,
           isActive: category.isActive,
         })));
-        setProducts(payload.categories.flatMap((category: any, categoryIndex: number) => category.products.map((product: any, productIndex: number) => ({
-          id: `product-${categoryIndex + 1}-${productIndex + 1}`,
-          businessId: publicBusiness.slug,
-          categoryId: category.id,
+        setProducts(payload.categories.flatMap((category: any) => category.products.map((product: any) => ({
+          id: product.id,
+          businessId: publicBusiness.id,
+          categoryId: product.categoryId,
           name: product.name,
           description: product.description,
           priceETB: Number(product.priceETB),
