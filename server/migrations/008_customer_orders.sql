@@ -33,6 +33,10 @@ CREATE TABLE IF NOT EXISTS order_items (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
+ALTER TABLE menu_products ADD CONSTRAINT menu_products_business_id_id_key UNIQUE (business_id,id);
+ALTER TABLE order_items ADD CONSTRAINT order_items_product_tenant_fk
+  FOREIGN KEY (business_id,product_id) REFERENCES menu_products(business_id,id) ON DELETE SET NULL (product_id);
+
 CREATE INDEX IF NOT EXISTS idx_orders_business_created ON orders(business_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_orders_business_status ON orders(business_id, status, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_order_items_order ON order_items(order_id);
@@ -70,7 +74,7 @@ CREATE POLICY order_items_insert_public_active_order ON order_items
   FOR INSERT WITH CHECK (
     EXISTS (
       SELECT 1 FROM orders o JOIN businesses b ON b.id=o.business_id
-      WHERE o.id=order_id AND o.business_id=business_id AND b.status='active'
+      WHERE o.id=order_id AND o.business_id=order_items.business_id AND b.status='active'
     )
   );
 
