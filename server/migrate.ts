@@ -4,7 +4,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { createPool } from './db';
 
-const pool = createPool();
+const pool = createPool(process.env.MIGRATION_DATABASE_URL || process.env.DATABASE_URL);
 const MIGRATION_LOCK_KEY = '7345621341234';
 
 async function migrate() {
