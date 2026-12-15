@@ -124,7 +124,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         api<any[]>('/api/me/businesses').then(rows => {
           const mapped = rows.map(row => ({
             id: row.id, slug: row.slug, name: row.name, tagline: row.tagline || '', category: row.category,
-            status: row.status as BusinessStatus, subscriptionTier: 'STANDARD' as SubscriptionTier, subscriptionExpires: '',
+            status: row.status as BusinessStatus, membershipRole: row.membership_role, subscriptionTier: 'STANDARD' as SubscriptionTier, subscriptionExpires: '',
             logoUrl: row.logo_url || '', coverUrl: row.cover_url || '', description: row.description || '',
             address: row.address || '', city: row.city || 'Jimma, Ethiopia', phone: row.phone || '',
             whatsapp: row.whatsapp || '', email: row.email || '', socialLinks: {},
@@ -281,8 +281,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
     setCategories(previous => [...previous, { ...category, id: created.id }]);
   };
-  const updateCategory = async () => { throw new Error('Category editing is not enabled yet'); };
-  const deleteCategory = async () => { throw new Error('Category deletion is not enabled yet'); };
+  const updateCategory = async (category: MenuCategory) => {
+    if (!activeBusinessId) throw new Error('No active business');
+    await api(`/api/businesses/${activeBusinessId}/categories/${category.id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({
+        name: category.name, description: category.description,
+        displayOrder: category.displayOrder, isActive: category.isActive,
+      }),
+    });
+    setCategories(previous => previous.map(item => item.id === category.id ? category : item));
+  };
+  const deleteCategory = async (categoryId: string) => {
+    if (!activeBusinessId) throw new Error('No active business');
+    await api<void>(`/api/businesses/${activeBusinessId}/categories/${categoryId}`, { method: 'DELETE' });
+    setCategories(previous => previous.filter(item => item.id !== categoryId));
+  };
 
   const addProduct = async (product: Omit<MenuItem, 'id'>) => {
     if (!activeBusinessId) throw new Error('No active business');
@@ -307,9 +321,31 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
     setProducts(previous => [...previous, { ...product, id: created.id }]);
   };
-  const updateProduct = async () => { throw new Error('Product editing is not enabled yet'); };
-  const deleteProduct = async () => { throw new Error('Product deletion is not enabled yet'); };
-  const toggleProductAvailability = async () => { throw new Error('Availability updates are not enabled yet'); };
+  const updateProduct = async (product: MenuItem) => {
+    if (!activeBusinessId) throw new Error('No active business');
+    await api(`/api/businesses/${activeBusinessId}/products/${product.id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({
+        categoryId: product.categoryId, name: product.name, description: product.description,
+        priceETB: product.priceETB, promotionalPriceETB: product.promotionalPriceETB ?? null,
+        imageUrl: product.image || null, videoUrl: product.videoUrl || null,
+        isAvailable: product.isAvailable, isRecommended: product.isRecommended, isPopular: product.isPopular,
+        tags: product.tags, ingredients: product.ingredients, allergens: product.allergens,
+        displayOrder: product.displayOrder,
+      }),
+    });
+    setProducts(previous => previous.map(item => item.id === product.id ? product : item));
+  };
+  const deleteProduct = async (productId: string) => {
+    if (!activeBusinessId) throw new Error('No active business');
+    await api<void>(`/api/businesses/${activeBusinessId}/products/${productId}`, { method: 'DELETE' });
+    setProducts(previous => previous.filter(item => item.id !== productId));
+  };
+  const toggleProductAvailability = async (productId: string) => {
+    const product = products.find(item => item.id === productId);
+    if (!product) throw new Error('Product not found');
+    await updateProduct({ ...product, isAvailable: !product.isAvailable });
+  };
   const createSupportTicket = async () => { throw new Error('Support ticket API is not enabled yet'); };
   const updateTicketStatus = async () => { throw new Error('Ticket management API is not enabled yet'); };
 
