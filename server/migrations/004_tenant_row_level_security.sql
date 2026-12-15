@@ -44,6 +44,8 @@ GRANT EXECUTE ON FUNCTION amal_private.is_super_admin() TO PUBLIC;
 GRANT EXECUTE ON FUNCTION amal_private.has_business_role(uuid, text[]) TO PUBLIC;
 
 -- Business membership is the source of tenant authorization.
+ALTER TABLE businesses ADD COLUMN IF NOT EXISTS created_by_user_id uuid REFERENCES users(id) ON DELETE SET NULL;
+
 ALTER TABLE businesses ENABLE ROW LEVEL SECURITY;
 ALTER TABLE business_memberships ENABLE ROW LEVEL SECURITY;
 ALTER TABLE menu_categories ENABLE ROW LEVEL SECURITY;
@@ -57,13 +59,14 @@ DROP POLICY IF EXISTS businesses_select_tenant_or_public ON businesses;
 CREATE POLICY businesses_select_tenant_or_public ON businesses
   FOR SELECT USING (
     status = 'active'
+    OR created_by_user_id = amal_private.current_user_id()
     OR amal_private.has_business_role(id)
     OR amal_private.is_super_admin()
   );
 
 DROP POLICY IF EXISTS businesses_insert_authenticated ON businesses;
 CREATE POLICY businesses_insert_authenticated ON businesses
-  FOR INSERT WITH CHECK (amal_private.current_user_id() IS NOT NULL OR amal_private.is_super_admin());
+  FOR INSERT WITH CHECK (created_by_user_id = amal_private.current_user_id() OR amal_private.is_super_admin());
 
 DROP POLICY IF EXISTS businesses_update_owner ON businesses;
 CREATE POLICY businesses_update_owner ON businesses
@@ -85,7 +88,10 @@ CREATE POLICY memberships_select_self_owner_admin ON business_memberships
 DROP POLICY IF EXISTS memberships_insert_self_or_admin ON business_memberships;
 CREATE POLICY memberships_insert_self_or_admin ON business_memberships
   FOR INSERT WITH CHECK (
-    user_id = amal_private.current_user_id()
+    (
+      user_id = amal_private.current_user_id()
+      AND EXISTS (SELECT 1 FROM businesses b WHERE b.id = business_id AND b.created_by_user_id = amal_private.current_user_id())
+    )
     OR amal_private.is_super_admin()
   );
 
