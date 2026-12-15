@@ -446,4 +446,53 @@ describe('AMAL server security', () => {
       .set('Cookie', 'amal_session=owner-token');
     expect(response.status).toBe(200);
   });
+  it('rejects a promotional price above the regular price when creating a product', async () => {
+    const app = createApp(createTestPool({
+      membership: true,
+      membershipRole: 'owner',
+      user: { id: 'u1', email: 'owner@example.com', name: 'Owner', role: 'business_owner', status: 'active' },
+    }));
+    const response = await request(app)
+      .post('/api/businesses/00000000-0000-4000-8000-000000000001/products')
+      .set('Cookie', 'amal_session=owner-token')
+      .send({
+        categoryId: '00000000-0000-4000-8000-000000000002',
+        name: { en: 'Coffee' },
+        description: { en: 'Fresh coffee' },
+        priceETB: 50,
+        promotionalPriceETB: 60,
+      });
+    expect(response.status).toBe(400);
+    expect(response.body.error).toBe('Invalid product data');
+  });
+
+  it('rejects a promotional price above the regular price when updating a product', async () => {
+    const app = createApp(createTestPool({
+      membership: true,
+      membershipRole: 'owner',
+      user: { id: 'u1', email: 'owner@example.com', name: 'Owner', role: 'business_owner', status: 'active' },
+    }));
+    const response = await request(app)
+      .patch('/api/businesses/00000000-0000-4000-8000-000000000001/products/00000000-0000-4000-8000-000000000003')
+      .set('Cookie', 'amal_session=owner-token')
+      .send({
+        categoryId: '00000000-0000-4000-8000-000000000002',
+        name: { en: 'Coffee' },
+        description: { en: 'Fresh coffee' },
+        priceETB: 50,
+        promotionalPriceETB: 60,
+        imageUrl: null,
+        videoUrl: null,
+        isAvailable: true,
+        isRecommended: false,
+        isPopular: false,
+        tags: [],
+        ingredients: { en: [], am: [], om: [] },
+        allergens: [],
+        displayOrder: 0,
+      });
+    expect(response.status).toBe(400);
+    expect(response.body.error).toBe('Invalid product update');
+  });
+
 });
