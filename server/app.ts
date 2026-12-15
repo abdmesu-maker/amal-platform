@@ -11,6 +11,7 @@ declare global {
   namespace Express {
     interface Request {
       user?: { id: string; email: string; name: string; role: 'super_admin' | 'business_owner' | 'customer'; status: string };
+      db?: pg.Pool | pg.PoolClient;
     }
   }
 }
@@ -111,17 +112,18 @@ export function createApp(pool: pg.Pool) {
 
   app.use(async (req, _res, next) => {
     const token = readCookie(req, sessionCookie);
-    if (!token) return next();
-    try {
-      const result = await req.db!.query(
+    if (token) {
+      try {
+        const result = await req.db!.query(
         `SELECT u.id,u.email,u.name,u.role,u.status
          FROM sessions s JOIN users u ON u.id=s.user_id
          WHERE s.id_hash=$1 AND s.expires_at>now()`,
-        [hashToken(token)],
-      );
-      if (result.rows[0] && result.rows[0].status === 'active') req.user = result.rows[0];
-    } catch {
-      // Authentication is fail closed; the protected middleware will reject.
+          [hashToken(token)],
+        );
+        if (result.rows[0] && result.rows[0].status === 'active') req.user = result.rows[0];
+      } catch {
+        // Authentication is fail closed; the protected middleware will reject.
+      }
     }
     try {
       await req.db!.query(
