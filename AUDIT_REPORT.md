@@ -1,3 +1,44 @@
+# AMAL Development Update — 2026-12-16
+
+**Current working branch:** `fix/auth-login-throttling`  
+**Current pull request:** [#2](https://github.com/abdmesu-maker/amal-platform/pull/2) — open, draft, unmerged  
+**Latest verified CI commit:** `a4d35486ace5b4a23a203d1e79a50362fbafade4`  
+**CI run:** #67 — TypeScript validation, automated tests, and production build all passed.
+
+## Changes completed in this development increment
+
+- Server-side business membership authorization now distinguishes Owner, Manager, and Staff.
+- Staff have read-only business/menu access. Managers can manage menu content and generate QR codes. Owner-only business controls remain reserved to Owners.
+- Category and product update/delete API routes now exist. SQL writes are scoped by both business ID and resource ID.
+- Category deletion refuses to proceed while products remain in that category.
+- Business dashboard now exposes category and product editing, deletion, and availability controls. Profile inputs are read-only for non-owners.
+- Dashboard context methods call the secured menu APIs and update local state after successful responses.
+- Added manager-positive-path, staff-denial, and cross-business category assignment regression coverage.
+- Migration runner now serializes runs with a PostgreSQL advisory lock and records SHA-256 checksums in `schema_migrations`. Applied migration files cannot be silently changed.
+- Migration `003_tenant_safe_menu_categories.sql` adds a composite tenant-aware foreign key and rejects pre-existing cross-business product/category relationships. The new constraint is restrictive on category deletion.
+- Login throttling now has an explicit `TRUST_PROXY_HOPS` setting. Default is zero; production must configure the exact trusted proxy topology rather than blindly trusting forwarded headers.
+- README and `.env.example` document these operational safeguards.
+
+## Current verification and limitations
+
+- The latest recorded CI run #67 passed all three stages: TypeScript validation, Vitest/Supertest tests, and Vite production build.
+- CI is not a substitute for live PostgreSQL integration or browser acceptance testing.
+- No production Neon migration, database write, deployment, DNS change, or paid infrastructure provisioning was performed.
+- The migration runner and migration 003 are committed but have not been applied to the user's Neon project.
+- Production proxy hop count remains unconfigured until the actual hosting topology is confirmed.
+- Email delivery for password reset is not integrated.
+- Business profile update API, staff invitations/role management, ownership transfer, subscription verification UI, support-ticket workflows, ordering, and payment features remain outside the completed menu CRUD increment.
+- PostgreSQL Row-Level Security is not yet enabled; API-level tenant enforcement and the composite foreign key are not a substitute for production RLS.
+- Browser responsive, accessibility, and performance acceptance tests remain outstanding.
+
+## Release decision
+
+**Development CI: PASS. Production/pilot release: NOT YET APPROVED.**
+
+Before a Jimma pilot, apply migrations only to an explicitly approved non-production database first, run live database and cross-tenant tests, verify the hosting proxy chain, complete browser acceptance testing, and review the remaining account/profile and operational workflows. Keep this PR draft until that review is complete.
+
+---
+
 # AMAL Platform — Original Repository Audit
 
 **Audit date:** 2026-12-15
