@@ -14,6 +14,7 @@ describe.skipIf(!integrationEnabled)('AMAL PostgreSQL integration', () => {
   let app: ReturnType<typeof createApp>;
   let businessA: string;
   let businessB: string;
+  let businessPendingId: string;
   let ownerId: string;
   let managerId: string;
   let staffId: string;
@@ -73,6 +74,15 @@ describe.skipIf(!integrationEnabled)('AMAL PostgreSQL integration', () => {
     );
     businessA = a.rows[0].id;
     businessB = b.rows[0].id;
+    const pendingBusiness = await setupPool.query(
+      "INSERT INTO businesses(slug,name,category,status) VALUES($1,'Integration Pending Cafe','cafe','pending') RETURNING id",
+      [`integration-pending-cafe-${suffix}`],
+    );
+    businessPendingId = pendingBusiness.rows[0].id;
+    await setupPool.query(
+      "INSERT INTO subscriptions(business_id,tier,status) VALUES($1,'STANDARD','pending')",
+      [businessPendingId],
+    );
 
     await setupPool.query(
       "INSERT INTO business_memberships(business_id,user_id,role) VALUES($1,$2,'owner'),($1,$3,'manager'),($1,$4,'staff')",
@@ -107,10 +117,10 @@ describe.skipIf(!integrationEnabled)('AMAL PostgreSQL integration', () => {
     if (!pool) return;
     await setupPool.query(
       'DELETE FROM audit_logs WHERE business_id=ANY($1::uuid[]) OR actor_user_id=ANY($2::uuid[])',
-      [[businessA, businessB].filter(Boolean), [ownerId, managerId, staffId, adminId, inviteeId].filter(Boolean)],
+      [[businessA, businessB, businessPendingId].filter(Boolean), [ownerId, managerId, staffId, adminId, inviteeId].filter(Boolean)],
     );
     if (businessA || businessB) {
-      await setupPool.query('DELETE FROM businesses WHERE id=ANY($1::uuid[])', [[businessA, businessB].filter(Boolean)]);
+      await setupPool.query('DELETE FROM businesses WHERE id=ANY($1::uuid[])', [[businessA, businessB, businessPendingId].filter(Boolean)]);
     }
     if (ownerId || managerId || staffId || adminId) {
       await setupPool.query('DELETE FROM users WHERE id=ANY($1::uuid[])', [[ownerId, managerId, staffId, adminId].filter(Boolean)]);
@@ -268,5 +278,29 @@ describe.skipIf(!integrationEnabled)('AMAL PostgreSQL integration', () => {
       .set('Cookie', `amal_session=${adminToken}`);
     expect(ownerDenied.status).toBe(403);
     expect(adminAllowed.status).toBe(200);
+  });
+
+  it('activates the free Standard subscription only when Super Admin approves the business', async () => {
+    const approved = await request(app)
+      .patch(`/api/admin/businesses/${businessPendingId}/status`)
+      .set('Cookie', `amal_session=${adminToken}`)
+      .send({ status: 'active' });
+    expect(approved.status).toBe(200);
+    const activeSubscription = await setupPool.query(
+      'SELECT status FROM subscriptions WHERE business_id=$1',
+      [businessPendingId],
+    );
+    expect(activeSubscription.rows[0].status).toBe('active');
+
+    const suspended = await request(app)
+      .patch(`/api/admin/businesses/${businessPendingId}/status`)
+      .set('Cookie', `amal_session=${adminToken}`)
+      .send({ status: 'suspended' });
+    expect(suspended.status).toBe(200);
+    const pendingSubscription = await setupPool.query(
+      'SELECT status FROM subscriptions WHERE business_id=$1',
+      [businessPendingId],
+    );
+    expect(pendingSubscription.rows[0].status).toBe('pending');
   });
 });
