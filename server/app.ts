@@ -313,18 +313,21 @@ export function createApp(pool: pg.Pool) {
               COALESCE(json_agg(p ORDER BY p.display_order,p.created_at)
                 FILTER (WHERE p.id IS NOT NULL), '[]') AS products
        FROM menu_categories c
-       LEFT JOIN menu_products p ON p.category_id=c.id
+       LEFT JOIN menu_products p ON p.category_id=c.id AND p.business_id=c.business_id
        WHERE c.business_id=$1 AND c.is_active=true
        GROUP BY c.id
        ORDER BY c.display_order,c.created_at`,
       [business.rows[0].id],
     );
-    const categories = result.rows.map((row, categoryIndex) => ({
+    const categories = result.rows.map((row) => ({
+      id: row.id,
       name: row.name,
       description: row.description,
       displayOrder: row.display_order,
       isActive: row.is_active,
-      products: row.products.map((product: any, productIndex: number) => ({
+      products: row.products.map((product: any) => ({
+        id: product.id,
+        categoryId: product.category_id,
         name: product.name,
         description: product.description,
         priceETB: product.price_etb,
