@@ -8,6 +8,7 @@ import { z } from 'zod';
 import type pg from 'pg';
 import { createOrderRouter } from './orders';
 import { createSupportRouter } from './support';
+import { createReportsRouter } from './reports';
 
 declare global {
   namespace Express {
@@ -759,6 +760,7 @@ export function createApp(pool: pg.Pool) {
 
   app.use('/api', createOrderRouter(requireAuth, requireBusinessOwner));
   app.use('/api', createSupportRouter(requireAuth, requireAdmin, requireBusinessOwner));
+  app.use('/api', createReportsRouter(requireAuth, requireBusinessOwner));
   app.use('/api', (_req, res) => res.status(404).json({ error: 'API route not found' }));
   return app;
 }
