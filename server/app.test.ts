@@ -25,7 +25,7 @@ function createTestPool(options: { user?: any; membership?: boolean } = {}) {
         return { rows: [], rowCount: 1 };
       }
       if (sql.includes('DELETE FROM login_attempt_limits')) {
-        const identifiers = params[0] as string[];
+        const identifiers = Array.isArray(params[0]) ? params[0] as string[] : [params[0] as string];
         identifiers.forEach(identifier => loginLimits.delete(identifier));
         return { rows: [], rowCount: identifiers.length };
       }
