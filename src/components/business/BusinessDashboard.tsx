@@ -6,8 +6,8 @@ import { QRCodeSVG } from 'qrcode.react';
 export const BusinessDashboard: React.FC = () => {
   const { 
     businesses, activeBusinessId, categories, products, 
-    updateBusinessProfile, addCategory, deleteCategory, 
-    addProduct, deleteProduct, toggleProductAvailability,
+    updateBusinessProfile, addCategory, updateCategory, deleteCategory, 
+    addProduct, updateProduct, deleteProduct, toggleProductAvailability,
     createSupportTicket
   } = useApp();
 
@@ -16,6 +16,8 @@ export const BusinessDashboard: React.FC = () => {
   // Modal states
   const [catModalOpen, setCatModalOpen] = useState(false);
   const [prodModalOpen, setProdModalOpen] = useState(false);
+  const [editingCategoryId, setEditingCategoryId] = useState<string | null>(null);
+  const [editingProductId, setEditingProductId] = useState<string | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
 
   // New Category Form
@@ -54,14 +56,19 @@ export const BusinessDashboard: React.FC = () => {
     setTimeout(() => setCopiedLink(false), 2000);
   };
 
-  const handleAddCategory = (e: React.FormEvent) => {
+  const handleSaveCategory = async (e: React.FormEvent) => {
     e.preventDefault();
-    addCategory({
+    const existing = bizCategories.find(item => item.id === editingCategoryId);
+    const category = {
+      id: editingCategoryId || '',
       businessId: activeBiz.id,
       name: { en: catForm.nameEn, am: catForm.nameAm || catForm.nameEn, om: catForm.nameOm || catForm.nameEn },
-      displayOrder: bizCategories.length + 1,
-      isActive: true
-    });
+      displayOrder: existing?.displayOrder ?? bizCategories.length + 1,
+      isActive: existing?.isActive ?? true,
+    };
+    if (editingCategoryId) await updateCategory(category);
+    else await addCategory(category);
+    setEditingCategoryId(null);
     setCatForm({ nameEn: '', nameAm: '', nameOm: '' });
     setCatModalOpen(false);
   };
