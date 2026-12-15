@@ -73,6 +73,11 @@ CREATE POLICY businesses_update_owner ON businesses
   FOR UPDATE USING (amal_private.has_business_role(id, ARRAY['owner']::text[]))
   WITH CHECK (amal_private.has_business_role(id, ARRAY['owner']::text[]));
 
+DROP POLICY IF EXISTS businesses_update_admin ON businesses;
+CREATE POLICY businesses_update_admin ON businesses
+  FOR UPDATE USING (amal_private.is_super_admin())
+  WITH CHECK (amal_private.is_super_admin());
+
 DROP POLICY IF EXISTS businesses_delete_admin ON businesses;
 CREATE POLICY businesses_delete_admin ON businesses
   FOR DELETE USING (amal_private.is_super_admin());
