@@ -58,6 +58,9 @@ function createTestPool(options: { user?: any; membership?: boolean; membershipR
       if (sql.includes('SELECT 1 FROM menu_categories WHERE id=$1 AND business_id=$2')) {
         return { rows: options.categoryBelongs === false ? [] : [{ '?column?': 1 }], rowCount: options.categoryBelongs === false ? 0 : 1 };
       }
+      if (sql.includes('UPDATE businesses SET name=COALESCE')) {
+        return { rows: [{ id: params[0], name: params[1] }], rowCount: 1 };
+      }
       if (sql.includes('UPDATE menu_categories SET')) {
         return { rows: [{ id: params[1], business_id: params[0], name: params[2] }], rowCount: 1 };
       }
@@ -272,6 +275,33 @@ describe('AMAL server security', () => {
       .delete('/api/businesses/00000000-0000-4000-8000-000000000001/products/00000000-0000-4000-8000-000000000002')
       .set('Cookie', 'amal_session=owner-token');
     expect(response.status).toBe(204);
+  });
+
+  it('allows owners to update their business profile', async () => {
+    const app = createApp(createTestPool({
+      membership: true,
+      membershipRole: 'owner',
+      user: { id: 'u1', email: 'owner@example.com', name: 'Owner', role: 'business_owner', status: 'active' },
+    }));
+    const response = await request(app)
+      .patch('/api/businesses/00000000-0000-4000-8000-000000000001/profile')
+      .set('Cookie', 'amal_session=owner-token')
+      .send({ name: 'Updated Restaurant', phone: '+251900000000' });
+    expect(response.status).toBe(200);
+    expect(response.body.name).toBe('Updated Restaurant');
+  });
+
+  it('denies managers from changing owner-only business profile settings', async () => {
+    const app = createApp(createTestPool({
+      membership: true,
+      membershipRole: 'manager',
+      user: { id: 'u1', email: 'manager@example.com', name: 'Manager', role: 'business_owner', status: 'active' },
+    }));
+    const response = await request(app)
+      .patch('/api/businesses/00000000-0000-4000-8000-000000000001/profile')
+      .set('Cookie', 'amal_session=owner-token')
+      .send({ name: 'Unauthorized Rename' });
+    expect(response.status).toBe(403);
   });
 
   it('allows a verified member of the requested business', async () => {
