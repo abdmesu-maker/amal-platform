@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Store, Utensils, QrCode, PieChart, Settings, Plus, Trash2, Edit, Download, Copy, Check, Image, Video } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
+import { BusinessOrdersPanel } from './BusinessOrdersPanel';
 
 export const BusinessDashboard: React.FC = () => {
   const { 
@@ -11,7 +12,7 @@ export const BusinessDashboard: React.FC = () => {
     createSupportTicket
   } = useApp();
 
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'menu' | 'qr' | 'profile' | 'support'>('dashboard');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'menu' | 'orders' | 'qr' | 'profile' | 'support'>('dashboard');
   
   // Modal states
   const [catModalOpen, setCatModalOpen] = useState(false);
@@ -148,6 +149,12 @@ export const BusinessDashboard: React.FC = () => {
           >
             <Utensils className="w-4 h-4 text-[#F5B82E]" /> Menu Management ({bizProducts.length})
           </button>
+          <button
+            onClick={() => setActiveTab('orders')}
+            className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl font-bold transition-all ${activeTab === 'orders' ? 'bg-[#15803D] text-white shadow-lg' : 'text-gray-300 hover:bg-[#0F3D2E]'}`}
+          >
+            <Utensils className="w-4 h-4 text-[#F5B82E]" /> Customer Orders
+          </button>
           {canGenerateQr && activeBiz.status === 'active' && <button
             onClick={() => setActiveTab('qr')}
             className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl font-bold transition-all ${activeTab === 'qr' ? 'bg-[#15803D] text-white shadow-lg' : 'text-gray-300 hover:bg-[#0F3D2E]'}`}
@@ -233,6 +240,8 @@ export const BusinessDashboard: React.FC = () => {
 
           </div>
         )}
+
+        {activeTab === 'orders' && <BusinessOrdersPanel businessId={activeBiz.id} />}
 
         {/* MENU MANAGEMENT TAB */}
         {activeTab === 'menu' && (
