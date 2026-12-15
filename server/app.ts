@@ -706,6 +706,11 @@ export function createApp(pool: pg.Pool) {
     );
     if (!result.rows[0]) return res.status(404).json({ error: 'Business not found' });
     await req.db!.query(
+      `UPDATE subscriptions SET status=CASE WHEN $2='active' THEN 'active' ELSE 'pending' END, updated_at=now()
+       WHERE business_id=$1 AND tier='STANDARD'`,
+      [id.data, parsed.data.status],
+    );
+    await req.db!.query(
       'INSERT INTO audit_logs(actor_user_id,business_id,action,details) VALUES($1,$2,$3,$4)',
       [req.user?.id, id.data, 'BUSINESS_STATUS_CHANGED', JSON.stringify({ status: parsed.data.status })],
     );
