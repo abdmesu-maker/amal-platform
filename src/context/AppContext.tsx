@@ -118,6 +118,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           openingHours: row.opening_hours || '', languages: row.languages || ['en'], theme: row.theme || {},
           stats: { totalViews: 0, qrScans: 0, favoritesCount: 0 }, createdAt: row.created_at || '',
         })))).catch(() => setBusinesses([]));
+        api<any[]>('/api/admin/support-tickets').then(rows => setTickets(rows.map(row => ({
+          id: row.id, businessId: row.business_id, businessName: row.business_name,
+          subject: row.subject, message: row.message, priority: row.priority,
+          status: row.status, createdAt: row.created_at,
+        })))).catch(() => setTickets([]));
       }
       if (path === '/dashboard' && user.role === 'business_owner') {
         setRole('business');
