@@ -648,8 +648,9 @@ export function createApp(pool: pg.Pool) {
   });
 
   app.get('/api/businesses/:businessId/qr.svg', requireAuth, requireBusinessOwner(['owner', 'manager']), async (req, res) => {
-    const business = await req.db!.query('SELECT slug FROM businesses WHERE id=$1', [req.params.businessId]);
+    const business = await req.db!.query('SELECT slug,status FROM businesses WHERE id=$1', [req.params.businessId]);
     if (!business.rows[0]) return res.status(404).json({ error: 'Business not found' });
+    if (business.rows[0].status !== 'active') return res.status(409).json({ error: 'QR codes are available after the business menu is approved and published' });
     const base = (process.env.APP_URL || 'http://localhost:3000').replace(/\/$/, '');
     const publicUrl = `${base}/m/${business.rows[0].slug}`;
     await req.db!.query(
@@ -660,8 +661,9 @@ export function createApp(pool: pg.Pool) {
   });
 
   app.get('/api/businesses/:businessId/qr.png', requireAuth, requireBusinessOwner(['owner', 'manager']), async (req, res) => {
-    const business = await req.db!.query('SELECT slug FROM businesses WHERE id=$1', [req.params.businessId]);
+    const business = await req.db!.query('SELECT slug,status FROM businesses WHERE id=$1', [req.params.businessId]);
     if (!business.rows[0]) return res.status(404).json({ error: 'Business not found' });
+    if (business.rows[0].status !== 'active') return res.status(409).json({ error: 'QR codes are available after the business menu is approved and published' });
     const base = (process.env.APP_URL || 'http://localhost:3000').replace(/\/$/, '');
     const publicUrl = `${base}/m/${business.rows[0].slug}`;
     await req.db!.query(
