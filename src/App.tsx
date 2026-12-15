@@ -11,6 +11,7 @@ import { PlatformLanding } from './components/landing/PlatformLanding';
 import { SuperAdminDashboard } from './components/admin/SuperAdminDashboard';
 import { BusinessDashboard } from './components/business/BusinessDashboard';
 import { PublicMenuView } from './components/customer/PublicMenuView';
+import { PasswordReset } from './components/auth/PasswordReset';
 
 const AppContent: React.FC = () => {
   const { role } = useApp();
@@ -21,6 +22,7 @@ const AppContent: React.FC = () => {
       <Header />
       <div className="flex-1">
         {path === '/' && <PlatformLanding />}
+        {path === '/reset-password' && <PasswordReset />}
         {path === '/admin' && role === 'admin' && <SuperAdminDashboard />}
         {path === '/admin' && role !== 'admin' && (
           <main className="max-w-xl mx-auto p-10 text-center space-y-4">
