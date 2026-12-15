@@ -14,6 +14,8 @@ npm run dev
 
 The public menu is available at `/m/<business-slug>`. Owner login is `/dashboard`; the administrator login is `/admin`.
 
+For local development, run `npm run server` and `npm run dev` in separate terminals. Vite proxies `/api/*` requests to `http://127.0.0.1:3001` by default; set `API_PROXY_TARGET` when the API server runs elsewhere. The same proxy is enabled for Vite preview.
+
 ## PostgreSQL
 
 Set `DATABASE_URL` to the dedicated non-owner application-role PostgreSQL connection string. Set `MIGRATION_DATABASE_URL` to a separate owner/migration connection used only by `npm run migrate`; if omitted, migrations use `DATABASE_URL` (suitable for local development only). The migration command applies SQL files in `server/migrations`.
