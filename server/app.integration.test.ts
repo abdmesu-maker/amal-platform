@@ -62,7 +62,7 @@ describe.skipIf(!integrationEnabled)('AMAL PostgreSQL integration', () => {
       [`integration-cafe-a-${suffix}`],
     );
     const b = await setupPool.query(
-      "INSERT INTO businesses(slug,name,category,status,email) VALUES($1,'Integration Cafe B','cafe','active','private-b@amal.test') RETURNING id",
+      "INSERT INTO businesses(slug,name,category,status,email) VALUES($1,'Integration Cafe B','cafe','suspended','private-b@amal.test') RETURNING id",
       [`integration-cafe-b-${suffix}`],
     );
     businessA = a.rows[0].id;
