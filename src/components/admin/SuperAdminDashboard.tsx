@@ -76,7 +76,7 @@ export const SuperAdminDashboard: React.FC = () => {
           <div className="space-y-8 animate-fade-in">
             <div>
               <h1 className="text-3xl font-black text-[#08261B]">Platform Intelligence Dashboard</h1>
-              <p className="text-sm text-gray-600">Real-time metrics across Jimma hospitality businesses and customer engagement.</p>
+              <p className="text-sm text-gray-600">Business approvals and account controls. Engagement analytics are not part of the current MVP.</p>
             </div>
 
             {/* Bento Stats Grid */}
@@ -96,8 +96,8 @@ export const SuperAdminDashboard: React.FC = () => {
                   <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">Total Menu Views</span>
                   <Eye className="w-5 h-5 text-blue-600" />
                 </div>
-                <div className="text-3xl font-black text-[#08261B]">{totalViews.toLocaleString()}</div>
-                <div className="text-xs text-blue-600 font-semibold">+18% this month</div>
+                <div className="text-xl font-black text-[#08261B]">Not tracked</div>
+                <div className="text-xs text-gray-500 font-semibold">Analytics are not enabled in this MVP</div>
               </div>
 
               <div className="bg-white p-6 rounded-2xl shadow-lg border border-gray-200 space-y-2">
@@ -105,8 +105,8 @@ export const SuperAdminDashboard: React.FC = () => {
                   <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">QR Code Scans</span>
                   <QrCode className="w-5 h-5 text-purple-600" />
                 </div>
-                <div className="text-3xl font-black text-[#08261B]">{totalQrScans.toLocaleString()}</div>
-                <div className="text-xs text-purple-600 font-semibold">Mobile browser visits</div>
+                <div className="text-xl font-black text-[#08261B]">Not tracked</div>
+                <div className="text-xs text-gray-500 font-semibold">QR scan analytics are not enabled</div>
               </div>
 
               <div className="bg-white p-6 rounded-2xl shadow-lg border border-gray-200 space-y-2">
@@ -223,8 +223,7 @@ export const SuperAdminDashboard: React.FC = () => {
                           </span>
                         </td>
                         <td className="p-4 text-xs text-gray-600">
-                          <div>Views: {biz.stats.totalViews}</div>
-                          <div>Scans: {biz.stats.qrScans}</div>
+                          <div>Engagement analytics not enabled</div>
                         </td>
                         <td className="p-4 text-right space-x-2">
                           {biz.status === 'active' ? (
