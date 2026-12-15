@@ -386,7 +386,7 @@ export const PlatformLanding: React.FC = () => {
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-gray-700 uppercase mb-1">Included Plan</label>
-                  <div className="w-full px-4 py-3 rounded-xl border border-gray-300 bg-gray-50 text-sm font-semibold text-[#08261B]">Standard — Free forever</div>
+                  <div className="w-full px-4 py-3 rounded-xl border border-gray-300 bg-gray-50 text-sm font-semibold text-[#08261B]">Standard — Not available yet</div>
                 </div>
               </div>
 
