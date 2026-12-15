@@ -304,3 +304,6 @@ PostgreSQL migration execution is **BLOCKED** because no `DATABASE_URL` or Postg
 - Staging test users, businesses, categories, audit records, and QR rows were removed and verified absent. The staging compute was suspended (idle).
 
 **Tenant RLS and membership hardening: verified in CI and Neon staging. Production remains unchanged and requires a separately approved rollout.**
+
+
+- Reconciled the isolated Neon staging `schema_migrations` ledger with exact SHA-256 checksums for migrations 001–005, so subsequent migration-runner executions recognize the verified schema state and reject altered applied files.
