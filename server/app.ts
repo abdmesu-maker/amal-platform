@@ -6,6 +6,7 @@ import bcrypt from 'bcryptjs';
 import QRCode from 'qrcode';
 import { z } from 'zod';
 import type pg from 'pg';
+import { createOrderRouter } from './orders';
 
 declare global {
   namespace Express {
@@ -755,6 +756,7 @@ export function createApp(pool: pg.Pool) {
     res.json(result.rows[0]);
   });
 
+  app.use('/api', createOrderRouter(requireAuth, requireBusinessOwner));
   app.use('/api', (_req, res) => res.status(404).json({ error: 'API route not found' }));
   return app;
 }
