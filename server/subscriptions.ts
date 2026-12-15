@@ -99,10 +99,12 @@ export function createSubscriptionRouter(requireAuth: RequestHandler, requireAdm
     }).strict().safeParse(req.body);
     if (!parsed.success || (parsed.data.decision === 'verify' && parsed.data.independentlyVerified !== true)) return res.status(400).json({ error: 'Approval requires an explicit independent-verification attestation and a review note' });
 
+    const paymentId = z.string().uuid().safeParse(req.params.paymentId);
+    if (!paymentId.success) return res.status(400).json({ error: 'Invalid payment request ID' });
     const locked = await req.db!.query(
       `SELECT id,business_id,requested_tier,period_months,amount_etb,provider,reference,status
        FROM subscription_payments WHERE id=$1 FOR UPDATE`,
-      [req.params.paymentId],
+      [paymentId.data],
     );
     const payment = locked.rows[0];
     if (!payment) return res.status(404).json({ error: 'Payment request not found' });
