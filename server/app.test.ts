@@ -231,7 +231,7 @@ describe('AMAL server security', () => {
     expect(response.body.categories[0].id).toBe(categoryId);
     expect(response.body.categories[0].products[0].id).toBe(productId);
     expect(response.body.categories[0].products[0].categoryId).toBe(categoryId);
-    expect(queries[1]).toContain('p.business_id=c.business_id');
+    expect(queries.find(query => query.includes('FROM menu_products p'))).toContain('p.business_id=c.business_id');
   });
 
   it('rejects normal owners from administrator APIs', async () => {
