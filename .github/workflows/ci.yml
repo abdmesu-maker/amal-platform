@@ -56,8 +56,29 @@ jobs:
       - name: Apply PostgreSQL migrations
         run: npm run migrate
 
+      - name: Create isolated non-owner application role
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          DO $role$
+          BEGIN
+            IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'amal_app') THEN
+              CREATE ROLE amal_app LOGIN PASSWORD 'amal_app_test_password'
+                NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
+            END IF;
+          END
+          $role$;
+          GRANT CONNECT ON DATABASE amal_test TO amal_app;
+          GRANT USAGE ON SCHEMA public, amal_private TO amal_app;
+          GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO amal_app;
+          GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO amal_app;
+          GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA amal_private TO amal_app;
+          REVOKE ALL ON TABLE schema_migrations FROM amal_app;
+          SQL
+
       - name: Run unit and PostgreSQL integration tests
         run: npm test
+        env:
+          DATABASE_URL: postgres://amal_app:amal_app_test_password@localhost:5432/amal_test
 
       - name: Build frontend
         run: npm run build
