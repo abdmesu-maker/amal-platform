@@ -7,7 +7,7 @@ function hashToken(token: string) {
   return crypto.createHash('sha256').update(token).digest('hex');
 }
 
-function createTestPool(options: { user?: any; membership?: boolean; membershipRole?: 'owner' | 'manager' | 'staff'; categoryBelongs?: boolean } = {}) {
+function createTestPool(options: { user?: any; membership?: boolean; membershipRole?: 'owner' | 'manager' | 'staff'; categoryBelongs?: boolean; categoryHasProducts?: boolean; categoryExists?: boolean; productExists?: boolean } = {}) {
   const loginLimits = new Map<string, { attempts: number; maximum: number; locked: boolean }>();
   const pool = {
     async query(sql: string, params: any[] = []) {
@@ -41,6 +41,19 @@ function createTestPool(options: { user?: any; membership?: boolean; membershipR
           return { rows: [options.user], rowCount: 1 };
         }
         return { rows: [], rowCount: 0 };
+      }
+      if (sql.includes('DELETE FROM menu_categories c')) {
+        const deleted = options.categoryExists !== false && !options.categoryHasProducts;
+        return { rows: deleted ? [{ id: params[1] }] : [], rowCount: deleted ? 1 : 0 };
+      }
+      if (sql.includes('SELECT 1 FROM menu_categories WHERE business_id=$1 AND id=$2')) {
+        return { rows: options.categoryExists === false ? [] : [{ '?column?': 1 }], rowCount: options.categoryExists === false ? 0 : 1 };
+      }
+      if (sql.includes('SELECT 1 FROM menu_products WHERE business_id=$1 AND category_id=$2')) {
+        return { rows: options.categoryHasProducts ? [{ '?column?': 1 }] : [], rowCount: options.categoryHasProducts ? 1 : 0 };
+      }
+      if (sql.includes('DELETE FROM menu_products WHERE business_id=$1 AND id=$2')) {
+        return { rows: options.productExists === false ? [] : [{ id: params[1] }], rowCount: options.productExists === false ? 0 : 1 };
       }
       if (sql.includes('SELECT 1 FROM menu_categories WHERE id=$1 AND business_id=$2')) {
         return { rows: options.categoryBelongs === false ? [] : [{ '?column?': 1 }], rowCount: options.categoryBelongs === false ? 0 : 1 };
@@ -232,6 +245,33 @@ describe('AMAL server security', () => {
       });
     expect(response.status).toBe(200);
     expect(response.body.id).toBe('00000000-0000-4000-8000-000000000002');
+  });
+
+  it('prevents deleting a category that still contains products', async () => {
+    const app = createApp(createTestPool({
+      membership: true,
+      membershipRole: 'manager',
+      categoryExists: true,
+      categoryHasProducts: true,
+      user: { id: 'u1', email: 'manager@example.com', name: 'Manager', role: 'business_owner', status: 'active' },
+    }));
+    const response = await request(app)
+      .delete('/api/businesses/00000000-0000-4000-8000-000000000001/categories/00000000-0000-4000-8000-000000000002')
+      .set('Cookie', 'amal_session=owner-token');
+    expect(response.status).toBe(409);
+  });
+
+  it('allows managers to delete a product in their business', async () => {
+    const app = createApp(createTestPool({
+      membership: true,
+      membershipRole: 'manager',
+      productExists: true,
+      user: { id: 'u1', email: 'manager@example.com', name: 'Manager', role: 'business_owner', status: 'active' },
+    }));
+    const response = await request(app)
+      .delete('/api/businesses/00000000-0000-4000-8000-000000000001/products/00000000-0000-4000-8000-000000000002')
+      .set('Cookie', 'amal_session=owner-token');
+    expect(response.status).toBe(204);
   });
 
   it('allows a verified member of the requested business', async () => {
