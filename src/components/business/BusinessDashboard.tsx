@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Store, Utensils, QrCode, PieChart, Settings, Plus, Trash2, Edit, Download, Copy, Check, Eye, DollarSign, Sparkles, Image, Video } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
@@ -39,8 +39,16 @@ export const BusinessDashboard: React.FC = () => {
 
   // Support Form
   const [supportForm, setSupportForm] = useState({ subject: '', message: '', priority: 'medium' as const });
+  const [profileForm, setProfileForm] = useState({ name: '', tagline: '', phone: '', whatsapp: '', address: '' });
 
   const activeBiz = businesses.find(b => b.id === activeBusinessId) || businesses[0];
+  useEffect(() => {
+    if (!activeBiz) return;
+    setProfileForm({
+      name: activeBiz.name, tagline: activeBiz.tagline, phone: activeBiz.phone,
+      whatsapp: activeBiz.whatsapp, address: activeBiz.address,
+    });
+  }, [activeBiz?.id]);
   const bizCategories = categories.filter(c => c.businessId === activeBiz.id);
   const bizProducts = products.filter(p => p.businessId === activeBiz.id);
 
@@ -404,14 +412,14 @@ export const BusinessDashboard: React.FC = () => {
             </div>
 
             <div className="bg-white rounded-3xl p-8 shadow-xl border border-gray-200 space-y-6 max-w-2xl">
-              <form onSubmit={(e) => { e.preventDefault(); updateBusinessProfile(activeBiz); }} className="space-y-4">
+              <form onSubmit={(e) => { e.preventDefault(); updateBusinessProfile({ ...activeBiz, ...profileForm }); }} className="space-y-4">
                 <div>
                   <label className="block text-xs font-bold text-gray-700 uppercase mb-1">Business Name</label>
                   <input
                     type="text"
                     disabled={!isBusinessOwner}
-                    value={activeBiz.name}
-                    onChange={e => updateBusinessProfile({...activeBiz, name: e.target.value})}
+                    value={profileForm.name}
+                    onChange={e => setProfileForm(previous => ({ ...previous, name: e.target.value }))}
                     className="w-full px-4 py-3 rounded-xl border border-gray-300 text-sm font-bold"
                   />
                 </div>
@@ -421,8 +429,8 @@ export const BusinessDashboard: React.FC = () => {
                   <input
                     type="text"
                     disabled={!isBusinessOwner}
-                    value={activeBiz.tagline}
-                    onChange={e => updateBusinessProfile({...activeBiz, tagline: e.target.value})}
+                    value={profileForm.tagline}
+                    onChange={e => setProfileForm(previous => ({ ...previous, tagline: e.target.value }))}
                     className="w-full px-4 py-3 rounded-xl border border-gray-300 text-sm"
                   />
                 </div>
@@ -432,9 +440,9 @@ export const BusinessDashboard: React.FC = () => {
                     <label className="block text-xs font-bold text-gray-700 uppercase mb-1">Phone Number</label>
                     <input
                       type="text"
-                      value={activeBiz.phone}
+                      value={profileForm.phone}
                       disabled={!isBusinessOwner}
-                      onChange={e => updateBusinessProfile({...activeBiz, phone: e.target.value})}
+                      onChange={e => setProfileForm(previous => ({ ...previous, phone: e.target.value }))}
                       className="w-full px-4 py-3 rounded-xl border border-gray-300 text-sm"
                     />
                   </div>
@@ -442,9 +450,9 @@ export const BusinessDashboard: React.FC = () => {
                     <label className="block text-xs font-bold text-gray-700 uppercase mb-1">WhatsApp Contact</label>
                     <input
                       type="text"
-                      value={activeBiz.whatsapp}
+                      value={profileForm.whatsapp}
                       disabled={!isBusinessOwner}
-                      onChange={e => updateBusinessProfile({...activeBiz, whatsapp: e.target.value})}
+                      onChange={e => setProfileForm(previous => ({ ...previous, whatsapp: e.target.value }))}
                       className="w-full px-4 py-3 rounded-xl border border-gray-300 text-sm"
                     />
                   </div>
@@ -455,8 +463,8 @@ export const BusinessDashboard: React.FC = () => {
                   <input
                     type="text"
                     disabled={!isBusinessOwner}
-                    value={activeBiz.address}
-                    onChange={e => updateBusinessProfile({...activeBiz, address: e.target.value})}
+                    value={profileForm.address}
+                    onChange={e => setProfileForm(previous => ({ ...previous, address: e.target.value }))}
                     className="w-full px-4 py-3 rounded-xl border border-gray-300 text-sm"
                   />
                 </div>
