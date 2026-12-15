@@ -363,7 +363,7 @@ export function createApp(pool: pg.Pool) {
 
   app.get('/api/me/businesses', requireAuth, async (req, res) => {
     const result = await pool.query(
-      `SELECT b.*
+      `SELECT b.*, m.role AS membership_role
        FROM business_memberships m JOIN businesses b ON b.id=m.business_id
        WHERE m.user_id=$1 ORDER BY b.created_at DESC`,
       [req.user?.id],
