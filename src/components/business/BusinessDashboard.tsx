@@ -57,7 +57,7 @@ export const BusinessDashboard: React.FC = () => {
   const canManageMenu = membershipRole === 'owner' || membershipRole === 'manager';
   const isBusinessOwner = membershipRole === 'owner';
   const canGenerateQr = canManageMenu;
-  const publicUrl = `https://amal.et/m/${activeBiz.slug}`;
+  const publicUrl = activeBiz ? `${window.location.origin}/m/${activeBiz.slug}` : '';
 
   if (!activeBiz) {
     return (
