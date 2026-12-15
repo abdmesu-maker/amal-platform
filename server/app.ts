@@ -54,6 +54,11 @@ function serializeCookie(name: string, value: string, options: { maxAge?: number
 
 export function createApp(pool: pg.Pool) {
   const app = express();
+  const trustProxyHops = process.env.TRUST_PROXY_HOPS === undefined ? 0 : Number(process.env.TRUST_PROXY_HOPS);
+  if (!Number.isInteger(trustProxyHops) || trustProxyHops < 0 || trustProxyHops > 5) {
+    throw new Error('TRUST_PROXY_HOPS must be an integer between 0 and 5');
+  }
+  app.set('trust proxy', trustProxyHops);
   app.disable('x-powered-by');
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
   app.use(express.json({ limit: '1mb' }));
