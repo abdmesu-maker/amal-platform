@@ -3,8 +3,10 @@ import { useApp } from '../../context/AppContext';
 import { QrCode, Store, ShieldCheck, Globe, ArrowRight, CheckCircle2, Phone, MapPin, Sparkles, Plus, Star } from 'lucide-react';
 
 export const PlatformLanding: React.FC = () => {
-  const { businesses, setRole, setActiveBusinessId, createBusiness } = useApp();
+  const { businesses, setActiveBusinessId, createBusiness, login, showToast } = useApp();
   const [registerModalOpen, setRegisterModalOpen] = useState(false);
+  const [loginModalOpen, setLoginModalOpen] = useState(false);
+  const [loginForm, setLoginForm] = useState({ email: '', password: '' });
   
   // New business form state
   const [form, setForm] = useState({
@@ -16,20 +18,26 @@ export const PlatformLanding: React.FC = () => {
     phone: '',
     whatsapp: '',
     email: '',
+    password: '',
     subscriptionTier: 'STANDARD' as const
   });
 
-  const handleRegister = (e: React.FormEvent) => {
+  const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.name || !form.phone) return;
+    if (!form.name || !form.phone || !form.email || form.password.length < 12) {
+      showToast('Business name, phone, email, and a 12-character password are required', 'error');
+      return;
+    }
     const slug = form.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
-    createBusiness({
+    try {
+      await createBusiness({
       slug,
       name: form.name,
       tagline: form.tagline || 'Exquisite hospitality in Jimma',
       category: form.category,
-      status: 'active',
+      status: 'pending',
       subscriptionTier: form.subscriptionTier,
+      password: form.password,
       subscriptionExpires: '2027-12-31',
       logoUrl: 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&q=80&w=400',
       coverUrl: 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&q=80&w=1200',
@@ -48,9 +56,12 @@ export const PlatformLanding: React.FC = () => {
         fontFamily: 'Plus Jakarta Sans',
         template: 'modern'
       }
-    });
-    setRegisterModalOpen(false);
-    setRole('business');
+      });
+      setRegisterModalOpen(false);
+      showToast('Registration submitted for approval. Please sign in after approval.', 'success');
+    } catch (error: any) {
+      showToast(error.message || 'Registration failed', 'error');
+    }
   };
 
   return (
@@ -85,10 +96,10 @@ export const PlatformLanding: React.FC = () => {
                 <Plus className="w-5 h-5" /> Register Your Business
               </button>
               <button
-                onClick={() => setRole('admin')}
+                onClick={() => setLoginModalOpen(true)}
                 className="px-8 py-4 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-base border border-white/20 backdrop-blur-md transition-all"
               >
-                Super Admin Demo
+                Sign In
               </button>
             </div>
 
@@ -129,7 +140,7 @@ export const PlatformLanding: React.FC = () => {
                   <div className="text-gray-300">Grand Beyaynetu • 450 ETB</div>
                 </div>
                 <button
-                  onClick={() => { setActiveBusinessId('b1'); setRole('customer'); }}
+                  onClick={() => window.location.assign('/m/jimma-grand-hotel')}
                   className="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-[#15803D] hover:opacity-95 text-white font-bold text-sm shadow-md text-center block"
                 >
                   Open Digital Menu Now
@@ -189,19 +200,13 @@ export const PlatformLanding: React.FC = () => {
 
                 <div className="flex items-center gap-3 pt-4">
                   <button
-                    onClick={() => {
-                      setActiveBusinessId(biz.id);
-                      setRole('customer');
-                    }}
+                    onClick={() => window.location.assign(`/m/${biz.slug}`)}
                     className="flex-1 py-2.5 px-4 rounded-xl bg-[#08261B] hover:bg-[#0F3D2E] text-white font-bold text-xs flex items-center justify-center gap-2 transition-colors shadow-md"
                   >
                     <span>View Menu</span> <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                   <button
-                    onClick={() => {
-                      setActiveBusinessId(biz.id);
-                      setRole('business');
-                    }}
+                    onClick={() => window.location.assign('/dashboard')}
                     className="py-2.5 px-4 rounded-xl bg-[#FAF9F5] hover:bg-gray-100 text-[#08261B] font-bold text-xs border border-gray-300 flex items-center gap-1.5"
                   >
                     <Store className="w-3.5 h-3.5 text-[#15803D]" /> Dashboard
@@ -229,7 +234,7 @@ export const PlatformLanding: React.FC = () => {
               <div className="space-y-6">
                 <div>
                   <span className="text-xs font-bold text-gray-500 uppercase tracking-widest">STANDARD</span>
-                  <div className="text-3xl font-black text-[#08261B] mt-2">1,200 ETB <span className="text-xs font-normal text-gray-500">/ month</span></div>
+                  <div className="text-xl font-black text-[#08261B] mt-2">Pricing on request</div>
                   <p className="text-xs text-gray-600 mt-2">Essential digital menu presence for cozy cafés and juice bars.</p>
                 </div>
                 <ul className="space-y-3 text-sm text-gray-600">
@@ -255,7 +260,7 @@ export const PlatformLanding: React.FC = () => {
               <div className="space-y-6">
                 <div>
                   <span className="text-xs font-bold text-[#F5B82E] uppercase tracking-widest">PREMIUM</span>
-                  <div className="text-3xl font-black text-white mt-2">2,800 ETB <span className="text-xs font-normal text-gray-300">/ month</span></div>
+                  <div className="text-xl font-black text-white mt-2">Pricing on request</div>
                   <p className="text-xs text-gray-300 mt-2">Advanced media options and promotional features for busy restaurants.</p>
                 </div>
                 <ul className="space-y-3 text-sm text-gray-200">
@@ -279,7 +284,7 @@ export const PlatformLanding: React.FC = () => {
               <div className="space-y-6">
                 <div>
                   <span className="text-xs font-bold text-emerald-700 uppercase tracking-widest">PREMIUM++</span>
-                  <div className="text-3xl font-black text-[#08261B] mt-2">5,500 ETB <span className="text-xs font-normal text-gray-500">/ month</span></div>
+                  <div className="text-xl font-black text-[#08261B] mt-2">Pricing on request</div>
                   <p className="text-xs text-gray-600 mt-2">Complete advanced management, multi-branch & table QR codes for grand hotels.</p>
                 </div>
                 <ul className="space-y-3 text-sm text-gray-600">
@@ -301,6 +306,38 @@ export const PlatformLanding: React.FC = () => {
           </div>
         </div>
       </section>
+
+      {loginModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+          <div className="bg-white rounded-3xl max-w-md w-full p-8 shadow-2xl space-y-6">
+            <h3 className="text-2xl font-black text-[#08261B]">Sign in to AMAL</h3>
+            <form
+              onSubmit={async event => {
+                event.preventDefault();
+                try {
+                  const user = await login(loginForm.email, loginForm.password);
+                  setLoginModalOpen(false);
+                  window.location.assign(user.role === 'super_admin' ? '/admin' : user.role === 'business_owner' ? '/dashboard' : '/');
+                } catch (error: any) {
+                  showToast(error.message || 'Login failed', 'error');
+                }
+              }}
+              className="space-y-4"
+            >
+              <input type="email" required placeholder="Email" value={loginForm.email}
+                onChange={e => setLoginForm({...loginForm, email: e.target.value})}
+                className="w-full px-4 py-3 rounded-xl border border-gray-300" />
+              <input type="password" required placeholder="Password" value={loginForm.password}
+                onChange={e => setLoginForm({...loginForm, password: e.target.value})}
+                className="w-full px-4 py-3 rounded-xl border border-gray-300" />
+              <div className="flex justify-end gap-3">
+                <button type="button" onClick={() => setLoginModalOpen(false)} className="px-5 py-3 rounded-xl bg-gray-100 font-bold">Cancel</button>
+                <button type="submit" className="px-6 py-3 rounded-xl bg-[#08261B] text-white font-bold">Sign In</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Business Registration Modal */}
       {registerModalOpen && (
@@ -354,9 +391,9 @@ export const PlatformLanding: React.FC = () => {
                     onChange={e => setForm({...form, subscriptionTier: e.target.value as any})}
                     className="w-full px-4 py-3 rounded-xl border border-gray-300 text-sm focus:ring-2 focus:ring-[#15803D] focus:outline-none bg-white"
                   >
-                    <option value="STANDARD">Standard (1,200 ETB)</option>
-                    <option value="PREMIUM">Premium (2,800 ETB)</option>
-                    <option value="PREMIUM++">Premium++ (5,500 ETB)</option>
+                    <option value="STANDARD">Standard</option>
+                    <option value="PREMIUM">Premium</option>
+                    <option value="PREMIUM++">Premium++</option>
                   </select>
                 </div>
               </div>
@@ -370,6 +407,30 @@ export const PlatformLanding: React.FC = () => {
                   onChange={e => setForm({...form, tagline: e.target.value})}
                   className="w-full px-4 py-3 rounded-xl border border-gray-300 text-sm focus:ring-2 focus:ring-[#15803D] focus:outline-none"
                 />
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 uppercase mb-1">Email *</label>
+                  <input
+                    type="email"
+                    required
+                    value={form.email}
+                    onChange={e => setForm({...form, email: e.target.value})}
+                    className="w-full px-4 py-3 rounded-xl border border-gray-300 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 uppercase mb-1">Password *</label>
+                  <input
+                    type="password"
+                    required
+                    minLength={12}
+                    value={form.password}
+                    onChange={e => setForm({...form, password: e.target.value})}
+                    className="w-full px-4 py-3 rounded-xl border border-gray-300 text-sm"
+                  />
+                </div>
               </div>
 
               <div className="grid grid-cols-2 gap-4">

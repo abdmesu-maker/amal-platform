@@ -111,11 +111,11 @@ export const SuperAdminDashboard: React.FC = () => {
 
               <div className="bg-white p-6 rounded-2xl shadow-lg border border-gray-200 space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">Estimated MRR (ETB)</span>
+                  <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">Verified MRR (ETB)</span>
                   <DollarSign className="w-5 h-5 text-amber-600" />
                 </div>
-                <div className="text-3xl font-black text-[#08261B]">12,500 ETB</div>
-                <div className="text-xs text-amber-600 font-semibold">Subscription revenue</div>
+                <div className="text-3xl font-black text-[#08261B]">0 ETB</div>
+                <div className="text-xs text-amber-600 font-semibold">No verified payments loaded</div>
               </div>
 
             </div>
@@ -279,9 +279,9 @@ export const SuperAdminDashboard: React.FC = () => {
                       onChange={(e) => updateBusinessSubscription(biz.id, e.target.value as any, biz.subscriptionExpires)}
                       className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs bg-white font-bold"
                     >
-                      <option value="STANDARD">STANDARD (1,200 ETB)</option>
-                      <option value="PREMIUM">PREMIUM (2,800 ETB)</option>
-                      <option value="PREMIUM++">PREMIUM++ (5,500 ETB)</option>
+                      <option value="STANDARD">STANDARD</option>
+                      <option value="PREMIUM">PREMIUM</option>
+                      <option value="PREMIUM++">PREMIUM++</option>
                     </select>
                   </div>
                 </div>

@@ -333,6 +333,14 @@ export const BusinessDashboard: React.FC = () => {
                     {copiedLink ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
                     {copiedLink ? 'Copied Public Link!' : 'Copy Menu Link'}
                   </button>
+                  <a href={`/api/businesses/${activeBusinessId}/qr.png`} download="amal-menu-qr.png"
+                    className="px-6 py-3 rounded-xl bg-emerald-700 text-white font-bold text-xs">
+                    Download PNG
+                  </a>
+                  <a href={`/api/businesses/${activeBusinessId}/qr.svg`} download="amal-menu-qr.svg"
+                    className="px-6 py-3 rounded-xl bg-white border border-gray-300 text-[#08261B] font-bold text-xs">
+                    Download SVG
+                  </a>
                 </div>
               </div>
 
