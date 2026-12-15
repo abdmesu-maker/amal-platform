@@ -125,6 +125,22 @@ describe('AMAL server security', () => {
     expect(lockedResponse.headers['retry-after']).toBe('900');
   });
 
+  it('throttles password reset requests after five attempts for the same email and source IP', async () => {
+    const app = createApp(createTestPool());
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const response = await request(app)
+        .post('/api/auth/password-reset/request')
+        .send({ email: 'unknown@example.com' });
+      expect(response.status).toBe(200);
+    }
+
+    const lockedResponse = await request(app)
+      .post('/api/auth/password-reset/request')
+      .send({ email: 'unknown@example.com' });
+    expect(lockedResponse.status).toBe(429);
+    expect(lockedResponse.headers['retry-after']).toBe('900');
+  });
+
   it('sends a password reset email without exposing whether the account exists', async () => {
     vi.stubEnv('RESET_EMAIL_API_KEY', 'test-api-key');
     vi.stubEnv('RESET_EMAIL_FROM', 'AMAL <security@example.com>');
