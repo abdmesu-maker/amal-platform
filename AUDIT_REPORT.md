@@ -262,5 +262,5 @@ PostgreSQL migration execution is **BLOCKED** because no `DATABASE_URL` or Postg
 - The reset endpoint keeps the same public response for known and unknown accounts.
 - When email credentials or an HTTPS application URL are not configured, no unusable reset token is created. The endpoint remains safe but password reset is not operational until the email provider settings are supplied.
 - Added automated tests for configured delivery and the unconfigured-provider behavior.
-- GitHub Actions run #90 passed TypeScript validation, all 21 Vitest/Supertest tests, and the Vite production build. Dependency audit reported zero vulnerabilities for this run.
+- GitHub Actions run 49658271635 passed TypeScript validation, all 21 Vitest/Supertest tests, and the Vite production build. Dependency audit reported zero vulnerabilities for this run.
 - Required environment values: `RESET_EMAIL_API_KEY`, `RESET_EMAIL_FROM`, and HTTPS `APP_URL`. The email provider/domain must be configured and verified by the project owner before sending real mail.
