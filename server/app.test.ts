@@ -7,7 +7,7 @@ function hashToken(token: string) {
   return crypto.createHash('sha256').update(token).digest('hex');
 }
 
-function createTestPool(options: { user?: any; membership?: boolean } = {}) {
+function createTestPool(options: { user?: any; membership?: boolean; membershipRole?: 'owner' | 'manager' | 'staff' } = {}) {
   const loginLimits = new Map<string, { attempts: number; maximum: number; locked: boolean }>();
   const pool = {
     async query(sql: string, params: any[] = []) {
@@ -43,7 +43,7 @@ function createTestPool(options: { user?: any; membership?: boolean } = {}) {
         return { rows: [], rowCount: 0 };
       }
       if (sql.includes('FROM business_memberships')) {
-        return { rows: options.membership ? [{ '?column?': 1 }] : [], rowCount: options.membership ? 1 : 0 };
+        return { rows: options.membership ? [{ role: options.membershipRole || 'owner' }] : [], rowCount: options.membership ? 1 : 0 };
       }
       if (sql.includes('WHERE slug=$1') && sql.includes('FROM businesses')) {
         return { rows: [], rowCount: 0 };
@@ -128,6 +128,21 @@ describe('AMAL server security', () => {
       .get('/api/businesses/00000000-0000-4000-8000-000000000001/categories')
       .set('Cookie', 'amal_session=owner-token');
     expect(response.status).toBe(403);
+  });
+
+
+  it('prevents staff members from creating menu categories', async () => {
+    const app = createApp(createTestPool({
+      membership: true,
+      membershipRole: 'staff',
+      user: { id: 'u1', email: 'staff@example.com', name: 'Staff', role: 'business_owner', status: 'active' },
+    }));
+    const response = await request(app)
+      .post('/api/businesses/00000000-0000-4000-8000-000000000001/categories')
+      .set('Cookie', 'amal_session=owner-token')
+      .send({ name: { en: 'Drinks' }, description: {}, displayOrder: 0 });
+    expect(response.status).toBe(403);
+    expect(response.body.error).toContain('role');
   });
 
   it('allows a verified member of the requested business', async () => {
