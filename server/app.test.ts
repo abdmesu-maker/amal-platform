@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import crypto from 'node:crypto';
 import { createApp } from './app';
@@ -7,7 +7,7 @@ function hashToken(token: string) {
   return crypto.createHash('sha256').update(token).digest('hex');
 }
 
-function createTestPool(options: { user?: any; membership?: boolean; membershipRole?: 'owner' | 'manager' | 'staff'; categoryBelongs?: boolean; categoryHasProducts?: boolean; categoryExists?: boolean; productExists?: boolean } = {}) {
+function createTestPool(options: { user?: any; resetUserId?: string; membership?: boolean; membershipRole?: 'owner' | 'manager' | 'staff'; categoryBelongs?: boolean; categoryHasProducts?: boolean; categoryExists?: boolean; productExists?: boolean } = {}) {
   const loginLimits = new Map<string, { attempts: number; maximum: number; locked: boolean }>();
   const pool = {
     async query(sql: string, params: any[] = []) {
@@ -28,6 +28,9 @@ function createTestPool(options: { user?: any; membership?: boolean; membershipR
         const identifiers = Array.isArray(params[0]) ? params[0] as string[] : [params[0] as string];
         identifiers.forEach(identifier => loginLimits.delete(identifier));
         return { rows: [], rowCount: identifiers.length };
+      }
+      if (sql.includes('SELECT id FROM users WHERE lower(email)=lower($1)')) {
+        return { rows: options.resetUserId ? [{ id: options.resetUserId }] : [], rowCount: options.resetUserId ? 1 : 0 };
       }
       if (sql.includes('FROM users WHERE lower(email)=lower($1)')) {
         return { rows: [], rowCount: 0 };
@@ -120,6 +123,50 @@ describe('AMAL server security', () => {
       .send({ email: 'another-user@example.com', password: 'incorrect-password' });
     expect(lockedResponse.status).toBe(429);
     expect(lockedResponse.headers['retry-after']).toBe('900');
+  });
+
+  it('sends a password reset email without exposing whether the account exists', async () => {
+    vi.stubEnv('RESET_EMAIL_API_KEY', 'test-api-key');
+    vi.stubEnv('RESET_EMAIL_FROM', 'AMAL <security@example.com>');
+    vi.stubEnv('APP_URL', 'https://amal.et');
+    const fetchMock = vi.fn().mockResolvedValue(new Response('{}', { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const app = createApp(createTestPool({ resetUserId: '00000000-0000-4000-8000-000000000099' }));
+      const response = await request(app)
+        .post('/api/auth/password-reset/request')
+        .send({ email: 'OWNER@EXAMPLE.COM' });
+      expect(response.status).toBe(200);
+      expect(response.body.message).toBe('If the account exists, reset instructions will be sent.');
+      expect(fetchMock).toHaveBeenCalledOnce();
+      const [url, options] = fetchMock.mock.calls[0] as [string, RequestInit];
+      expect(url).toBe('https://api.resend.com/emails');
+      expect(options.headers).toMatchObject({ Authorization: 'Bearer test-api-key' });
+      expect(String(options.body)).toContain('owner@example.com');
+      expect(String(options.body)).toContain('https://amal.et/reset-password?token=');
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('does not send or create a reset link when email delivery is not configured', async () => {
+    vi.stubEnv('RESET_EMAIL_API_KEY', '');
+    vi.stubEnv('RESET_EMAIL_FROM', '');
+    vi.stubEnv('APP_URL', 'https://amal.et');
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const app = createApp(createTestPool({ resetUserId: '00000000-0000-4000-8000-000000000099' }));
+      const response = await request(app)
+        .post('/api/auth/password-reset/request')
+        .send({ email: 'owner@example.com' });
+      expect(response.status).toBe(200);
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
   });
 
   it('rejects unauthenticated protected business access', async () => {
