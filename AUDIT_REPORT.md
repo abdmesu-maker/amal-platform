@@ -236,3 +236,16 @@ PostgreSQL migration execution is **BLOCKED** because no `DATABASE_URL` or Postg
 - Added a regression test that verifies stable IDs and the tenant-scoped join predicate.
 - GitHub Actions run #87 passed TypeScript validation, all 19 Vitest/Supertest tests, and the Vite production build for commit `e6222a372ab10e57a346d1aa1d4962a2f7dfe24b`.
 - This is code-level/CI verification only; live PostgreSQL and browser-based QR scan acceptance testing remain outstanding.
+
+
+## Isolated Neon staging verification — 2026-12-16
+
+- Created the non-default, non-primary Neon branch `amal-staging` (`br-broad-moon-awxhzov2`) from production branch `br-plain-glade-awij5ll6`. Production was not modified.
+- Created a dedicated staging read-write compute endpoint at the minimum 0.25 CU size. No paid plan or production compute setting was changed; endpoint is configured for automatic scale-to-zero by the account defaults.
+- Applied migrations `001_initial.sql`, `002_login_attempt_limits.sql`, and `003_tenant_safe_menu_categories.sql` to the staging branch only.
+- Verified application tables, login-attempt limits table, tenant-aware composite unique index, and tenant-aware product/category foreign key.
+- Ran a staging database smoke test: valid same-business product/category insert succeeded; cross-business category assignment was rejected by the foreign key; all smoke-test rows were cleaned up.
+- Verified zero leftover smoke-test businesses/products and confirmed the tenant-aware FK remains installed.
+- Live PostgreSQL staging smoke test passed. This does not constitute full application end-to-end, browser, RLS, or production verification.
+- Staging compute is a resource that may consume the account's included Free-plan allowance. Monitor usage; do not upgrade or incur paid usage without explicit approval.
+- Production Neon branch remains untouched. PR #2 remains draft and unmerged; `main` remains unchanged.
