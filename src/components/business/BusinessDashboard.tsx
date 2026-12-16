@@ -22,6 +22,7 @@ export const BusinessDashboard: React.FC = () => {
   const [editingCategoryId, setEditingCategoryId] = useState<string | null>(null);
   const [editingProductId, setEditingProductId] = useState<string | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [photoUploading, setPhotoUploading] = useState(false);
 
   // New Category Form
   const [catForm, setCatForm] = useState({ nameEn: '', nameAm: '', nameOm: '' });
@@ -95,6 +96,36 @@ export const BusinessDashboard: React.FC = () => {
     setEditingCategoryId(null);
     setCatForm({ nameEn: '', nameAm: '', nameOm: '' });
     setCatModalOpen(false);
+  };
+
+  const handlePhotoUpload = async (file?: File) => {
+    if (!file) return;
+    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
+    if (!allowedTypes.includes(file.type)) {
+      showToast('Choose a JPEG, PNG, or WebP image.', 'error');
+      return;
+    }
+    if (file.size === 0 || file.size > 5 * 1024 * 1024) {
+      showToast('Menu photos must be smaller than 5 MB.', 'error');
+      return;
+    }
+    setPhotoUploading(true);
+    try {
+      const response = await fetch(`/api/businesses/${encodeURIComponent(activeBiz.id)}/menu-images`, {
+        method: 'PUT',
+        credentials: 'include',
+        headers: { 'Content-Type': file.type },
+        body: file,
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || 'Photo upload failed');
+      setProdForm(previous => ({ ...previous, image: payload.imageUrl }));
+      showToast('Menu photo uploaded successfully.');
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Photo upload failed.', 'error');
+    } finally {
+      setPhotoUploading(false);
+    }
   };
 
   const handleSaveProduct = async (e: React.FormEvent) => {
@@ -709,14 +740,25 @@ export const BusinessDashboard: React.FC = () => {
                 />
               </div>
 
-              <div>
-                <label className="block text-xs font-bold text-gray-700 uppercase mb-1">Photo Image URL</label>
+              <div className="space-y-2">
+                <label className="block text-xs font-bold text-gray-700 uppercase mb-1">Menu Photo</label>
                 <input
-                  type="text"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  disabled={photoUploading}
+                  onChange={event => { void handlePhotoUpload(event.target.files?.[0]); event.currentTarget.value = ''; }}
+                  className="w-full px-4 py-3 rounded-xl border border-gray-300 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-[#08261B] file:px-3 file:py-2 file:text-xs file:font-bold file:text-white"
+                />
+                <p className="text-xs text-gray-500">JPEG, PNG, or WebP · maximum 5 MB. {photoUploading ? 'Uploading photo…' : 'Your photo is stored privately and shown on your published menu.'}</p>
+                <label className="block text-xs font-bold text-gray-700 uppercase mb-1">Or use an image URL</label>
+                <input
+                  type="url"
                   value={prodForm.image}
                   onChange={e => setProdForm({...prodForm, image: e.target.value})}
+                  placeholder="https://…"
                   className="w-full px-4 py-3 rounded-xl border border-gray-300 text-sm font-mono text-xs"
                 />
+                {prodForm.image && <img src={prodForm.image} alt="Menu item preview" className="h-28 w-28 rounded-xl border border-gray-200 object-cover" />}
               </div>
 
               <div>
