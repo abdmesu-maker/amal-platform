@@ -143,6 +143,11 @@ describe.skipIf(!integrationEnabled)('AMAL PostgreSQL integration', () => {
     expect(response.body.categories.map((category: any) => category.id)).not.toContain(categoryB);
     expect(response.body.business.email).toBeUndefined();
     expect(JSON.stringify(response.body)).not.toContain('private-a@amal.test');
+    const publicEntitlements = await pool.query(
+      "SELECT business_id FROM subscriptions WHERE status='active' AND expires_at>now()",
+    );
+    expect(publicEntitlements.rows.map(row => row.business_id)).toContain(businessA);
+    expect(publicEntitlements.rows.map(row => row.business_id)).not.toContain(businessPendingId);
   });
 
   it('denies a member of one tenant from reading another tenant', async () => {
