@@ -10,6 +10,7 @@ const TENANT_TABLES = [
   'orders',
   'order_items',
   'support_tickets',
+  'menu_analytics_events',
 ] as const;
 
 type QueryResult = { rows: Array<Record<string, unknown>> };
