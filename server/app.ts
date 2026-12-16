@@ -6,6 +6,10 @@ import bcrypt from 'bcryptjs';
 import QRCode from 'qrcode';
 import { z } from 'zod';
 import type pg from 'pg';
+import { createOrderRouter } from './orders';
+import { createSupportRouter } from './support';
+import { createReportsRouter } from './reports';
+import { createSubscriptionRouter } from './subscriptions';
 
 declare global {
   namespace Express {
@@ -423,12 +427,13 @@ export function createApp(pool: pg.Pool) {
     const slug = z.string().regex(/^[a-z0-9-]+$/).max(80).safeParse(req.params.slug);
     if (!slug.success) return res.status(404).json({ error: 'Menu unavailable' });
     const business = await req.db!.query(
-      `SELECT id,slug,name,tagline,category,status,address,city,phone,whatsapp,email,description,opening_hours,logo_url,cover_url,languages,theme
-       FROM businesses WHERE slug=$1`,
+      `SELECT b.id,b.slug,b.name,b.tagline,b.category,b.status,b.address,b.city,b.phone,b.whatsapp,b.email,b.description,b.opening_hours,b.logo_url,b.cover_url,b.languages,b.theme
+       FROM businesses b
+       JOIN subscriptions s ON s.business_id=b.id AND s.status='active' AND s.expires_at>now()
+       WHERE b.slug=$1 AND b.status='active'`,
       [slug.data],
     );
     if (!business.rows[0]) return res.status(404).json({ error: 'Menu not found' });
-    if (business.rows[0].status !== 'active') return res.status(404).json({ error: 'Menu unavailable' });
     const result = await req.db!.query(
       `SELECT c.id,c.name,c.description,c.display_order,c.is_active,
               COALESCE(json_agg(p ORDER BY p.display_order,p.created_at)
@@ -484,8 +489,10 @@ export function createApp(pool: pg.Pool) {
 
   app.get('/api/public/businesses', async (req, res) => {
     const result = await req.db!.query(
-      `SELECT id,slug,name,tagline,category,address,city,phone,whatsapp,description,opening_hours,logo_url,cover_url,languages,theme,created_at
-       FROM businesses WHERE status='active' ORDER BY created_at DESC LIMIT 100`,
+      `SELECT b.id,b.slug,b.name,b.tagline,b.category,b.address,b.city,b.phone,b.whatsapp,b.description,b.opening_hours,b.logo_url,b.cover_url,b.languages,b.theme,b.created_at
+       FROM businesses b
+       JOIN subscriptions s ON s.business_id=b.id AND s.status='active' AND s.expires_at>now()
+       WHERE b.status='active' ORDER BY b.created_at DESC LIMIT 100`,
     );
     res.json(result.rows);
   });
@@ -705,6 +712,8 @@ export function createApp(pool: pg.Pool) {
     const business = await req.db!.query('SELECT slug,status FROM businesses WHERE id=$1', [req.params.businessId]);
     if (!business.rows[0]) return res.status(404).json({ error: 'Business not found' });
     if (business.rows[0].status !== 'active') return res.status(409).json({ error: 'QR codes are available after the business menu is approved and published' });
+    const entitlement = await req.db!.query("SELECT 1 FROM subscriptions WHERE business_id=$1 AND status='active' AND expires_at>now()", [req.params.businessId]);
+    if (!entitlement.rowCount) return res.status(402).json({ error: 'An active paid subscription is required to publish a QR menu' });
     const base = (process.env.APP_URL || 'http://localhost:3000').replace(/\/$/, '');
     const publicUrl = `${base}/m/${business.rows[0].slug}`;
     await req.db!.query(
@@ -718,6 +727,8 @@ export function createApp(pool: pg.Pool) {
     const business = await req.db!.query('SELECT slug,status FROM businesses WHERE id=$1', [req.params.businessId]);
     if (!business.rows[0]) return res.status(404).json({ error: 'Business not found' });
     if (business.rows[0].status !== 'active') return res.status(409).json({ error: 'QR codes are available after the business menu is approved and published' });
+    const entitlement = await req.db!.query("SELECT 1 FROM subscriptions WHERE business_id=$1 AND status='active' AND expires_at>now()", [req.params.businessId]);
+    if (!entitlement.rowCount) return res.status(402).json({ error: 'An active paid subscription is required to publish a QR menu' });
     const base = (process.env.APP_URL || 'http://localhost:3000').replace(/\/$/, '');
     const publicUrl = `${base}/m/${business.rows[0].slug}`;
     await req.db!.query(
@@ -744,8 +755,12 @@ export function createApp(pool: pg.Pool) {
     );
     if (!result.rows[0]) return res.status(404).json({ error: 'Business not found' });
     await req.db!.query(
-      `UPDATE subscriptions SET status=CASE WHEN $2='active' THEN 'active' ELSE 'pending' END, updated_at=now()
-       WHERE business_id=$1 AND tier='STANDARD'`,
+      `UPDATE subscriptions
+       SET status=CASE
+         WHEN $2 IN ('pending','rejected') THEN 'pending'
+         ELSE status
+       END, updated_at=now()
+       WHERE business_id=$1`,
       [id.data, parsed.data.status],
     );
     await req.db!.query(
@@ -755,6 +770,10 @@ export function createApp(pool: pg.Pool) {
     res.json(result.rows[0]);
   });
 
+  app.use('/api', createOrderRouter(requireAuth, requireBusinessOwner));
+  app.use('/api', createSupportRouter(requireAuth, requireAdmin, requireBusinessOwner));
+  app.use('/api', createReportsRouter(requireAuth, requireBusinessOwner));
+  app.use('/api', createSubscriptionRouter(requireAuth, requireAdmin, requireBusinessOwner));
   app.use('/api', (_req, res) => res.status(404).json({ error: 'API route not found' }));
   return app;
 }

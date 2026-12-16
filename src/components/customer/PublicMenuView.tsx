@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
+import { CustomerOrderPanel } from './CustomerOrderPanel';
 import { Search, Phone, MessageSquare, Share2, Heart, Play, X, Check, Globe, Sparkles, MapPin, Clock, ArrowLeft } from 'lucide-react';
 
 export const PublicMenuView: React.FC = () => {
@@ -305,6 +306,7 @@ export const PublicMenuView: React.FC = () => {
               })}
             </div>
 
+            <CustomerOrderPanel businessSlug={activeBiz.slug} products={bizProducts} language={currentLanguage} />
           </div>
         )}
 

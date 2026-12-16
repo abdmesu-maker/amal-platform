@@ -2,9 +2,9 @@ name: AMAL CI
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, 'fix/**', 'feat/**']
   push:
-    branches: [main, "fix/**"]
+    branches: [main, "fix/**", "feat/**"]
 
 permissions:
   contents: read

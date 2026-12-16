@@ -1,17 +1,20 @@
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import { Store, Utensils, QrCode, PieChart, Settings, Plus, Trash2, Edit, Download, Copy, Check, Image, Video } from 'lucide-react';
+import { Store, Utensils, QrCode, PieChart, BarChart3, Settings, Plus, Trash2, Edit, Download, Copy, Check, Image, Video } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
+import { BusinessOrdersPanel } from './BusinessOrdersPanel';
+import { BusinessReportsPanel } from './BusinessReportsPanel';
+import { BusinessSubscriptionPanel } from './BusinessSubscriptionPanel';
 
 export const BusinessDashboard: React.FC = () => {
   const { 
-    businesses, activeBusinessId, categories, products, 
+    businesses, activeBusinessId, categories, products, tickets, showToast, 
     updateBusinessProfile, addCategory, updateCategory, deleteCategory, 
     addProduct, updateProduct, deleteProduct, toggleProductAvailability,
     createSupportTicket
   } = useApp();
 
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'menu' | 'qr' | 'profile' | 'support'>('dashboard');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'menu' | 'orders' | 'reports' | 'subscription' | 'qr' | 'profile' | 'support'>('dashboard');
   
   // Modal states
   const [catModalOpen, setCatModalOpen] = useState(false);
@@ -148,6 +151,24 @@ export const BusinessDashboard: React.FC = () => {
           >
             <Utensils className="w-4 h-4 text-[#F5B82E]" /> Menu Management ({bizProducts.length})
           </button>
+          <button
+            onClick={() => setActiveTab('orders')}
+            className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl font-bold transition-all ${activeTab === 'orders' ? 'bg-[#15803D] text-white shadow-lg' : 'text-gray-300 hover:bg-[#0F3D2E]'}`}
+          >
+            <Utensils className="w-4 h-4 text-[#F5B82E]" /> Customer Orders
+          </button>
+          {(membershipRole === 'owner' || membershipRole === 'manager') && <button
+            onClick={() => setActiveTab('reports')}
+            className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl font-bold transition-all ${activeTab === 'reports' ? 'bg-[#15803D] text-white shadow-lg' : 'text-gray-300 hover:bg-[#0F3D2E]'}`}
+          >
+            <BarChart3 className="w-4 h-4 text-emerald-400" /> Reports & Performance
+          </button>}
+          {isBusinessOwner && <button
+            onClick={() => setActiveTab('subscription')}
+            className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl font-bold transition-all ${activeTab === 'subscription' ? 'bg-[#15803D] text-white shadow-lg' : 'text-gray-300 hover:bg-[#0F3D2E]'}`}
+          >
+            <Store className="w-4 h-4 text-[#F5B82E]" /> Subscription & Billing
+          </button>}
           {canGenerateQr && activeBiz.status === 'active' && <button
             onClick={() => setActiveTab('qr')}
             className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl font-bold transition-all ${activeTab === 'qr' ? 'bg-[#15803D] text-white shadow-lg' : 'text-gray-300 hover:bg-[#0F3D2E]'}`}
@@ -233,6 +254,10 @@ export const BusinessDashboard: React.FC = () => {
 
           </div>
         )}
+
+        {activeTab === 'orders' && <BusinessOrdersPanel businessId={activeBiz.id} />}
+        {activeTab === 'reports' && (membershipRole === 'owner' || membershipRole === 'manager') && <BusinessReportsPanel businessId={activeBiz.id} />}
+        {activeTab === 'subscription' && isBusinessOwner && <BusinessSubscriptionPanel businessId={activeBiz.id} />}
 
         {/* MENU MANAGEMENT TAB */}
         {activeTab === 'menu' && (
@@ -494,16 +519,20 @@ export const BusinessDashboard: React.FC = () => {
             </div>
 
             <div className="bg-white rounded-3xl p-8 shadow-xl border border-gray-200 max-w-xl space-y-6">
-              <form onSubmit={(e) => {
+              <form onSubmit={async (e) => {
                 e.preventDefault();
-                createSupportTicket({
-                  businessId: activeBiz.id,
-                  businessName: activeBiz.name,
-                  subject: supportForm.subject,
-                  message: supportForm.message,
-                  priority: supportForm.priority
-                });
-                setSupportForm({ subject: '', message: '', priority: 'medium' });
+                try {
+                  await createSupportTicket({
+                    businessId: activeBiz.id,
+                    businessName: activeBiz.name,
+                    subject: supportForm.subject,
+                    message: supportForm.message,
+                    priority: supportForm.priority
+                  });
+                  setSupportForm({ subject: '', message: '', priority: 'medium' });
+                } catch (error) {
+                  showToast(error instanceof Error ? error.message : 'Unable to submit support request', 'error');
+                }
               }} className="space-y-4">
                 <div>
                   <label className="block text-xs font-bold text-gray-700 uppercase mb-1">Subject</label>
@@ -536,6 +565,22 @@ export const BusinessDashboard: React.FC = () => {
                   Submit Support Ticket
                 </button>
               </form>
+            </div>
+
+            <div className="space-y-3">
+              <h2 className="text-lg font-black text-[#08261B]">Your support requests</h2>
+              {tickets.filter(ticket => ticket.businessId === activeBiz.id).length === 0 ? (
+                <p className="rounded-2xl bg-white border border-gray-200 p-5 text-sm text-gray-500">No support requests submitted yet.</p>
+              ) : tickets.filter(ticket => ticket.businessId === activeBiz.id).map(ticket => (
+                <article key={ticket.id} className="rounded-2xl bg-white border border-gray-200 p-5 space-y-2">
+                  <div className="flex flex-wrap justify-between gap-2">
+                    <h3 className="font-bold text-[#08261B]">{ticket.subject}</h3>
+                    <span className="text-xs font-bold capitalize text-emerald-700">{ticket.status.replace('_', ' ')}</span>
+                  </div>
+                  <p className="text-sm text-gray-600">{ticket.message}</p>
+                  <p className="text-xs text-gray-400">Priority: {ticket.priority} · {new Date(ticket.createdAt).toLocaleString()}</p>
+                </article>
+              ))}
             </div>
           </div>
         )}
