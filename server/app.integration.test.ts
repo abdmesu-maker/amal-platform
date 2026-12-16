@@ -74,6 +74,10 @@ describe.skipIf(!integrationEnabled)('AMAL PostgreSQL integration', () => {
     );
     businessA = a.rows[0].id;
     businessB = b.rows[0].id;
+    await setupPool.query(
+      "INSERT INTO subscriptions(business_id,tier,status,expires_at) VALUES($1,'STANDARD','active',now()+interval '30 days')",
+      [businessA],
+    );
     const pendingBusiness = await setupPool.query(
       "INSERT INTO businesses(slug,name,category,status) VALUES($1,'Integration Pending Cafe','cafe','pending') RETURNING id",
       [`integration-pending-cafe-${suffix}`],
@@ -280,37 +284,27 @@ describe.skipIf(!integrationEnabled)('AMAL PostgreSQL integration', () => {
     expect(adminAllowed.status).toBe(200);
   });
 
-  it('activates the free Standard subscription only when Super Admin approves the business', async () => {
+  it('does not activate a paid Standard subscription when Super Admin approves the business', async () => {
     const approved = await request(app)
       .patch(`/api/admin/businesses/${businessPendingId}/status`)
       .set('Cookie', `amal_session=${adminToken}`)
       .send({ status: 'active' });
     expect(approved.status).toBe(200);
-    let activeSubscription;
-    for (let attempt = 0; attempt < 50; attempt += 1) {
-      activeSubscription = await setupPool.query(
-        'SELECT status FROM subscriptions WHERE business_id=$1',
-        [businessPendingId],
-      );
-      if (activeSubscription.rows[0]?.status === 'active') break;
-      await new Promise(resolve => setTimeout(resolve, 10));
-    }
-    expect(activeSubscription?.rows[0]?.status).toBe('active');
+    const subscriptionAfterBusinessApproval = await setupPool.query(
+      'SELECT status FROM subscriptions WHERE business_id=$1',
+      [businessPendingId],
+    );
+    expect(subscriptionAfterBusinessApproval.rows[0]?.status).toBe('pending');
 
     const suspended = await request(app)
       .patch(`/api/admin/businesses/${businessPendingId}/status`)
       .set('Cookie', `amal_session=${adminToken}`)
       .send({ status: 'suspended' });
     expect(suspended.status).toBe(200);
-    let pendingSubscription;
-    for (let attempt = 0; attempt < 50; attempt += 1) {
-      pendingSubscription = await setupPool.query(
-        'SELECT status FROM subscriptions WHERE business_id=$1',
-        [businessPendingId],
-      );
-      if (pendingSubscription.rows[0]?.status === 'pending') break;
-      await new Promise(resolve => setTimeout(resolve, 10));
-    }
-    expect(pendingSubscription?.rows[0]?.status).toBe('pending');
+    const subscriptionAfterSuspension = await setupPool.query(
+      'SELECT status FROM subscriptions WHERE business_id=$1',
+      [businessPendingId],
+    );
+    expect(subscriptionAfterSuspension.rows[0]?.status).toBe('pending');
   });
 });
