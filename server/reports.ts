@@ -16,6 +16,15 @@ export function createReportsRouter(requireAuth: RequestHandler, requireBusiness
     if (!businessId.success || !query.success) return res.status(400).json({ error: 'Invalid report filters' });
     const days = query.data.days;
 
+    const engagement = await req.db!.query(
+      `SELECT
+         COUNT(*) FILTER (WHERE event_type='menu_view')::int AS menu_views,
+         COUNT(*) FILTER (WHERE event_type='qr_scan')::int AS qr_scans
+       FROM menu_analytics_events
+       WHERE business_id=$1 AND created_at >= now() - ($2::int * interval '1 day')`,
+      [businessId.data, days],
+    );
+
     const summary = await req.db!.query(
       `SELECT
          COUNT(*)::int AS total_orders,
@@ -72,6 +81,8 @@ export function createReportsRouter(requireAuth: RequestHandler, requireBusiness
         cancelledOrders: Number(row.cancelled_orders || 0),
         completedSalesETB: Number(row.completed_sales_etb || 0),
         averageCompletedOrderETB: Number(row.average_completed_order_etb || 0),
+        menuViews: Number(engagement.rows[0]?.menu_views || 0),
+        qrScans: Number(engagement.rows[0]?.qr_scans || 0),
       },
       daily: daily.rows.map((item: any) => ({
         date: item.date,
