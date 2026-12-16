@@ -203,7 +203,7 @@ describe('AMAL server security', () => {
     let publicDirectoryQuery = '';
     const pool = {
       async query(sql: string) {
-        if (sql.includes("FROM businesses WHERE status='active'")) {
+        if (sql.includes('FROM businesses b') && sql.includes('JOIN subscriptions')) {
           publicDirectoryQuery = sql;
           return {
             rows: [{
@@ -224,7 +224,7 @@ describe('AMAL server security', () => {
 
     expect(response.status).toBe(200);
     expect(response.body[0]).toMatchObject({ id, slug: 'jimma-cafe', created_at: createdAt });
-    expect(publicDirectoryQuery).toContain('SELECT id,slug');
+    expect(publicDirectoryQuery).toContain('SELECT b.id,b.slug');
     expect(publicDirectoryQuery).toContain('theme,created_at');
   });
 
@@ -235,7 +235,7 @@ describe('AMAL server security', () => {
     const pool = {
       async query(sql: string) {
         queries.push(sql);
-        if (sql.includes('FROM businesses WHERE slug=$1')) {
+        if (sql.includes('FROM businesses b') && sql.includes('WHERE b.slug=$1')) {
           return { rows: [{
             id: '00000000-0000-4000-8000-000000000001',
             slug: 'jimma-cafe',
