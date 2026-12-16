@@ -156,6 +156,11 @@ describe.skipIf(!integrationEnabled)('AMAL PostgreSQL integration', () => {
       expect.objectContaining({ event_type: 'qr_scan', total: 1 }),
       expect.objectContaining({ event_type: 'menu_view', total: 1 }),
     ]));
+    const report = await request(app)
+      .get(`/api/businesses/${businessA}/reports?days=7`)
+      .set('Cookie', `amal_session=${managerToken}`);
+    expect(report.status).toBe(200);
+    expect(report.body.summary).toMatchObject({ menuViews: 1, qrScans: 1 });
     expect(response.body.categories.map((category: any) => category.id)).toContain(categoryA);
     expect(response.body.categories.flatMap((category: any) => category.products).map((product: any) => product.id)).toContain(productA);
     expect(response.body.categories.map((category: any) => category.id)).not.toContain(categoryB);
