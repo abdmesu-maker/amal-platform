@@ -66,6 +66,22 @@ describe('AMAL manual subscription verification', () => {
     expect(pool.calls.some(call => call.sql.includes('UPDATE subscriptions'))).toBe(false);
   });
 
+  it('accepts Standard as a paid subscription and leaves it pending until verification', async () => {
+    const pool = makePool();
+    const response = await request(createApp(pool as any))
+      .post(`/api/businesses/${businessId}/subscription-payments`)
+      .set('Cookie', 'amal_session=owner-token')
+      .send({
+        requestedTier: 'STANDARD', amountETB: 100, provider: 'CBE_BIRR',
+        reference: 'STD-12345', periodMonths: 1,
+      });
+
+    expect(response.status).toBe(201);
+    expect(response.body.payment.status).toBe('pending');
+    expect(pool.calls.some(call => call.sql.includes('INSERT INTO subscription_payments') && call.params.includes('STANDARD'))).toBe(true);
+    expect(pool.calls.some(call => call.sql.includes('UPDATE subscriptions'))).toBe(false);
+  });
+
   it('requires an independent verification note before approval', async () => {
     const response = await request(createApp(makePool('admin') as any))
       .patch(`/api/admin/subscription-payments/${paymentId}/review`)
