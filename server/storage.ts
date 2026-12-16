@@ -74,10 +74,12 @@ export async function uploadStorageObject(
   body: Buffer,
 ): Promise<void> {
   const url = presignStorageObject('PUT', objectKey, 300);
+  const uploadBody = new Uint8Array(body.byteLength);
+  uploadBody.set(body);
   const response = await fetch(url, {
     method: 'PUT',
     headers: { 'Content-Type': contentType },
-    body,
+    body: uploadBody,
   });
   if (!response.ok) {
     throw new Error(`Storage upload failed with status ${response.status}`);
