@@ -21,7 +21,8 @@ CREATE POLICY menu_analytics_insert_public_active ON menu_analytics_events
       SELECT 1
       FROM businesses b
       JOIN subscriptions s ON s.business_id=b.id
-      WHERE b.id=business_id
+      WHERE b.id=menu_analytics_events.business_id
+        AND s.business_id=menu_analytics_events.business_id
         AND b.status='active'
         AND s.status='active'
         AND s.expires_at > now()
