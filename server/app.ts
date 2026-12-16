@@ -712,6 +712,8 @@ export function createApp(pool: pg.Pool) {
     const business = await req.db!.query('SELECT slug,status FROM businesses WHERE id=$1', [req.params.businessId]);
     if (!business.rows[0]) return res.status(404).json({ error: 'Business not found' });
     if (business.rows[0].status !== 'active') return res.status(409).json({ error: 'QR codes are available after the business menu is approved and published' });
+    const entitlement = await req.db!.query("SELECT 1 FROM subscriptions WHERE business_id=$1 AND status='active' AND expires_at>now()", [req.params.businessId]);
+    if (!entitlement.rowCount) return res.status(402).json({ error: 'An active paid subscription is required to publish a QR menu' });
     const base = (process.env.APP_URL || 'http://localhost:3000').replace(/\/$/, '');
     const publicUrl = `${base}/m/${business.rows[0].slug}`;
     await req.db!.query(
@@ -725,6 +727,8 @@ export function createApp(pool: pg.Pool) {
     const business = await req.db!.query('SELECT slug,status FROM businesses WHERE id=$1', [req.params.businessId]);
     if (!business.rows[0]) return res.status(404).json({ error: 'Business not found' });
     if (business.rows[0].status !== 'active') return res.status(409).json({ error: 'QR codes are available after the business menu is approved and published' });
+    const entitlement = await req.db!.query("SELECT 1 FROM subscriptions WHERE business_id=$1 AND status='active' AND expires_at>now()", [req.params.businessId]);
+    if (!entitlement.rowCount) return res.status(402).json({ error: 'An active paid subscription is required to publish a QR menu' });
     const base = (process.env.APP_URL || 'http://localhost:3000').replace(/\/$/, '');
     const publicUrl = `${base}/m/${business.rows[0].slug}`;
     await req.db!.query(
