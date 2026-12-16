@@ -753,9 +753,7 @@ export function createApp(pool: pg.Pool) {
     await req.db!.query(
       `UPDATE subscriptions
        SET status=CASE
-         WHEN $2='suspended' THEN 'suspended'
          WHEN $2 IN ('pending','rejected') THEN 'pending'
-         WHEN $2='active' AND status='suspended' AND expires_at>now() THEN 'active'
          ELSE status
        END, updated_at=now()
        WHERE business_id=$1`,
