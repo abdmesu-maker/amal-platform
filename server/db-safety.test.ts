@@ -4,7 +4,7 @@ import { assertSafeApplicationRole } from './db-safety';
 const tenantTables = [
   'businesses', 'business_memberships', 'menu_categories', 'menu_products',
   'subscriptions', 'subscription_payments', 'audit_logs', 'qr_codes',
-  'orders', 'order_items', 'support_tickets',
+  'orders', 'order_items', 'support_tickets', 'menu_analytics_events',
 ];
 
 function safeDatabase(overrides: Record<string, unknown> = {}, missingRls: string[] = []) {
