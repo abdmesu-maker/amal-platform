@@ -434,6 +434,11 @@ export function createApp(pool: pg.Pool) {
       [slug.data],
     );
     if (!business.rows[0]) return res.status(404).json({ error: 'Menu not found' });
+    const eventType = req.query.source === 'qr' ? 'qr_scan' : 'menu_view';
+    await req.db!.query(
+      'INSERT INTO menu_analytics_events(business_id,event_type) VALUES($1,$2)',
+      [business.rows[0].id, eventType],
+    );
     const result = await req.db!.query(
       `SELECT c.id,c.name,c.description,c.display_order,c.is_active,
               COALESCE(json_agg(p ORDER BY p.display_order,p.created_at)
@@ -715,7 +720,7 @@ export function createApp(pool: pg.Pool) {
     const entitlement = await req.db!.query("SELECT 1 FROM subscriptions WHERE business_id=$1 AND status='active' AND expires_at>now()", [req.params.businessId]);
     if (!entitlement.rowCount) return res.status(402).json({ error: 'An active paid subscription is required to publish a QR menu' });
     const base = (process.env.APP_URL || 'http://localhost:3000').replace(/\/$/, '');
-    const publicUrl = `${base}/m/${business.rows[0].slug}`;
+    const publicUrl = `${base}/m/${business.rows[0].slug}?source=qr`;
     await req.db!.query(
       'INSERT INTO qr_codes(business_id,public_url,format,created_by) VALUES($1,$2,$3,$4)',
       [req.params.businessId, publicUrl, 'SVG', req.user?.id || null],
@@ -730,7 +735,7 @@ export function createApp(pool: pg.Pool) {
     const entitlement = await req.db!.query("SELECT 1 FROM subscriptions WHERE business_id=$1 AND status='active' AND expires_at>now()", [req.params.businessId]);
     if (!entitlement.rowCount) return res.status(402).json({ error: 'An active paid subscription is required to publish a QR menu' });
     const base = (process.env.APP_URL || 'http://localhost:3000').replace(/\/$/, '');
-    const publicUrl = `${base}/m/${business.rows[0].slug}`;
+    const publicUrl = `${base}/m/${business.rows[0].slug}?source=qr`;
     await req.db!.query(
       'INSERT INTO qr_codes(business_id,public_url,format,created_by) VALUES($1,$2,$3,$4)',
       [req.params.businessId, publicUrl, 'PNG', req.user?.id || null],
