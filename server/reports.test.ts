@@ -21,6 +21,7 @@ function makePool(role = 'manager') {
         total_orders: 12, completed_orders: 8, pending_orders: 2, cancelled_orders: 2,
         completed_sales_etb: '2450.00', average_completed_order_etb: '306.25',
       }], rowCount: 1 };
+      if (sql.includes('FROM menu_analytics_events')) return { rows: [{ menu_views: 23, qr_scans: 14 }], rowCount: 1 };
       if (sql.includes('WITH calendar AS')) return { rows: [
         { date: '2026-12-15', orders: 3, completed_sales_etb: '850.00' },
         { date: '2026-12-16', orders: 2, completed_sales_etb: '600.00' },
@@ -50,6 +51,8 @@ describe('AMAL business reports', () => {
         cancelledOrders: 2,
         completedSalesETB: 2450,
         averageCompletedOrderETB: 306.25,
+        menuViews: 23,
+        qrScans: 14,
       },
     });
     expect(response.body.daily).toHaveLength(2);
