@@ -225,7 +225,7 @@ describe('AMAL server security', () => {
     expect(response.status).toBe(200);
     expect(response.body[0]).toMatchObject({ id, slug: 'jimma-cafe', created_at: createdAt });
     expect(publicDirectoryQuery).toContain('SELECT b.id,b.slug');
-    expect(publicDirectoryQuery).toContain('theme,created_at');
+    expect(publicDirectoryQuery).toContain('b.theme,b.created_at');
   });
 
   it('returns stable tenant-scoped category and product IDs for a public QR menu', async () => {
