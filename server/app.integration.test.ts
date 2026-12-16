@@ -140,10 +140,18 @@ describe.skipIf(!integrationEnabled)('AMAL PostgreSQL integration', () => {
 
     expect(response.status).toBe(200);
     expect(directView.status).toBe(200);
-    const engagement = await setupPool.query(
+    let engagement = await setupPool.query(
       "SELECT event_type,COUNT(*)::int AS total FROM menu_analytics_events WHERE business_id=$1 GROUP BY event_type",
       [businessA],
     );
+    // The HTTP middleware commits request transactions on response finish.
+    for (let attempt = 0; attempt < 20 && engagement.rows.reduce((sum, row) => sum + row.total, 0) < 2; attempt++) {
+      await new Promise(resolve => setTimeout(resolve, 10));
+      engagement = await setupPool.query(
+        "SELECT event_type,COUNT(*)::int AS total FROM menu_analytics_events WHERE business_id=$1 GROUP BY event_type",
+        [businessA],
+      );
+    }
     expect(engagement.rows).toEqual(expect.arrayContaining([
       expect.objectContaining({ event_type: 'qr_scan', total: 1 }),
       expect.objectContaining({ event_type: 'menu_view', total: 1 }),
