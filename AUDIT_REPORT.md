@@ -1,3 +1,44 @@
+# AMAL Development Update — 2026-12-16
+
+**Current working branch:** `fix/auth-login-throttling`  
+**Current pull request:** [#2](https://github.com/abdmesu-maker/amal-platform/pull/2) — open, draft, unmerged  
+**Latest verified CI commit:** `a4d35486ace5b4a23a203d1e79a50362fbafade4`  
+**CI run:** #67 — TypeScript validation, automated tests, and production build all passed.
+
+## Changes completed in this development increment
+
+- Server-side business membership authorization now distinguishes Owner, Manager, and Staff.
+- Staff have read-only business/menu access. Managers can manage menu content and generate QR codes. Owner-only business controls remain reserved to Owners.
+- Category and product update/delete API routes now exist. SQL writes are scoped by both business ID and resource ID.
+- Category deletion refuses to proceed while products remain in that category.
+- Business dashboard now exposes category and product editing, deletion, and availability controls. Profile inputs are read-only for non-owners.
+- Dashboard context methods call the secured menu APIs and update local state after successful responses.
+- Added manager-positive-path, staff-denial, and cross-business category assignment regression coverage.
+- Migration runner now serializes runs with a PostgreSQL advisory lock and records SHA-256 checksums in `schema_migrations`. Applied migration files cannot be silently changed.
+- Migration `003_tenant_safe_menu_categories.sql` adds a composite tenant-aware foreign key and rejects pre-existing cross-business product/category relationships. The new constraint is restrictive on category deletion.
+- Login throttling now has an explicit `TRUST_PROXY_HOPS` setting. Default is zero; production must configure the exact trusted proxy topology rather than blindly trusting forwarded headers.
+- README and `.env.example` document these operational safeguards.
+
+## Current verification and limitations
+
+- The latest recorded CI run #67 passed all three stages: TypeScript validation, Vitest/Supertest tests, and Vite production build.
+- CI is not a substitute for live PostgreSQL integration or browser acceptance testing.
+- No production Neon migration, database write, deployment, DNS change, or paid infrastructure provisioning was performed.
+- The migration runner and migration 003 are committed but have not been applied to the user's Neon project.
+- Production proxy hop count remains unconfigured until the actual hosting topology is confirmed.
+- Email delivery for password reset is not integrated.
+- Business profile update API, staff invitations/role management, ownership transfer, subscription verification UI, support-ticket workflows, ordering, and payment features remain outside the completed menu CRUD increment.
+- PostgreSQL Row-Level Security is not yet enabled; API-level tenant enforcement and the composite foreign key are not a substitute for production RLS.
+- Browser responsive, accessibility, and performance acceptance tests remain outstanding.
+
+## Release decision
+
+**Development CI: PASS. Production/pilot release: NOT YET APPROVED.**
+
+Before a Jimma pilot, apply migrations only to an explicitly approved non-production database first, run live database and cross-tenant tests, verify the hosting proxy chain, complete browser acceptance testing, and review the remaining account/profile and operational workflows. Keep this PR draft until that review is complete.
+
+---
+
 # AMAL Platform — Original Repository Audit
 
 **Audit date:** 2026-12-15
@@ -174,3 +215,95 @@ PostgreSQL migration execution is **BLOCKED** because no `DATABASE_URL` or Postg
 ### Commercial classification
 
 **DEVELOPMENT READY** — the repository now has a server-backed foundation and initial tenant/security controls, but is not pilot ready until PostgreSQL is connected, remaining CRUD flows are completed, and live end-to-end QA passes.
+
+
+## Additional verified work — 2026-12-16
+
+- Added an owner-only business profile PATCH endpoint.
+- Connected the business profile editor to the API; edits are staged locally and saved explicitly rather than sending a request on every keystroke.
+- Manager access to owner-only profile changes is rejected by the API.
+- Added two profile authorization/update regression tests.
+- Latest test suite now contains 18 Vitest/Supertest tests.
+- GitHub Actions run #77 passed TypeScript validation, all tests, and the Vite production build for commit `427059e298ae0da3f2d1662fa8dced64fe08243a`.
+- GitHub Actions run #79 also passed on the audit-report update: TypeScript validation, all 18 tests, and the production build succeeded.
+
+
+## Public QR menu data-flow verification — 2026-12-16
+
+- Corrected the public menu API to return stable category and product IDs, including each product's category ID.
+- Added an explicit business-ID predicate to the category/product join, preserving tenant scoping at query level.
+- Corrected the public client mapping to use the business slug consistently as its public business key and to retain the database category/product IDs. This fixes category filtering and product-to-category association on `/m/<slug>`.
+- Added a regression test that verifies stable IDs and the tenant-scoped join predicate.
+- GitHub Actions run #87 passed TypeScript validation, all 19 Vitest/Supertest tests, and the Vite production build for commit `e6222a372ab10e57a346d1aa1d4962a2f7dfe24b`.
+- This is code-level/CI verification only; live PostgreSQL and browser-based QR scan acceptance testing remain outstanding.
+
+
+## Isolated Neon staging verification — 2026-12-16
+
+- Created the non-default, non-primary Neon branch `amal-staging` (`br-broad-moon-awxhzov2`) from production branch `br-plain-glade-awij5ll6`. Production was not modified.
+- Created a dedicated staging read-write compute endpoint at the minimum 0.25 CU size. No paid plan or production compute setting was changed; endpoint is configured for automatic scale-to-zero by the account defaults.
+- Applied migrations `001_initial.sql`, `002_login_attempt_limits.sql`, and `003_tenant_safe_menu_categories.sql` to the staging branch only.
+- Verified application tables, login-attempt limits table, tenant-aware composite unique index, and tenant-aware product/category foreign key.
+- Ran a staging database smoke test: valid same-business product/category insert succeeded; cross-business category assignment was rejected by the foreign key; all smoke-test rows were cleaned up.
+- Verified zero leftover smoke-test businesses/products and confirmed the tenant-aware FK remains installed.
+- Live PostgreSQL staging smoke test passed. This does not constitute full application end-to-end, browser, RLS, or production verification.
+- Staging compute is a resource that may consume the account's included Free-plan allowance. Monitor usage; do not upgrade or incur paid usage without explicit approval.
+- Production Neon branch remains untouched. PR #2 remains draft and unmerged; `main` remains unchanged.
+
+- After the smoke test, the staging compute endpoint was explicitly suspended; its current state is `idle`. The staging branch remains ready and the database schema/data are preserved.
+
+
+## Password-reset delivery implementation — 2026-12-16
+
+- Replaced development-only reset-token logging with a Resend email delivery integration using the provider's HTTPS API.
+- Reset tokens remain random, single-use, SHA-256 hashed in PostgreSQL, and expire after 30 minutes.
+- A new reset request revokes previous unused reset tokens for that user.
+- Failed email delivery removes the newly created token; no reset token is written to logs.
+- The reset endpoint keeps the same public response for known and unknown accounts.
+- When email credentials or an HTTPS application URL are not configured, no unusable reset token is created. The endpoint remains safe but password reset is not operational until the email provider settings are supplied.
+- Added automated tests for configured delivery and the unconfigured-provider behavior.
+- GitHub Actions run 49658271635 passed TypeScript validation, all 21 Vitest/Supertest tests, and the Vite production build. Dependency audit reported zero vulnerabilities for this run.
+- Required environment values: `RESET_EMAIL_API_KEY`, `RESET_EMAIL_FROM`, and HTTPS `APP_URL`. The email provider/domain must be configured and verified by the project owner before sending real mail.
+
+
+## Automated real-PostgreSQL integration pipeline — 2026-12-16
+
+- GitHub Actions now starts an ephemeral PostgreSQL 16 service container for CI, applies migrations 001–003, and runs the app's Express API against a real PostgreSQL connection.
+- Added seven live integration tests covering public menu tenant data, private-field exclusion, cross-tenant read denial, manager menu writes, staff write denial, cross-tenant category assignment rejection, persistent login/session creation, and separation of Super Admin endpoints.
+- The integration suite is skipped safely in developer environments where `DATABASE_URL` is not set; CI always supplies an isolated throwaway PostgreSQL database.
+- GitHub Actions run 49658541895 passed: TypeScript validation, all 28 tests across the unit and real-PostgreSQL suites, all three migrations, production frontend build, and dependency audit (zero reported vulnerabilities).
+- The PostgreSQL service container is ephemeral and is stopped at the end of the CI job. No Neon production data or credentials are used by CI.
+
+
+## PostgreSQL Row-Level Security — 2026-12-16
+
+- Added migration `004_tenant_row_level_security.sql` with 23 policies across businesses, business memberships, menu categories, menu products, subscriptions, subscription payments, audit logs, and QR codes.
+- Added transaction-local database identity context (`amal.user_id`, `amal.is_super_admin`) and one checked-out PostgreSQL connection per API request. Requests commit/rollback and release the same connection after the response, preventing pooled-connection identity leakage.
+- Registration now binds pending business ownership to the registering user before creating the owner membership and default Standard subscription.
+- Added a separate `MIGRATION_DATABASE_URL` option. The web server uses the non-owner application `DATABASE_URL`; the migration runner can use a separate owner credential.
+- CI creates an isolated `amal_app` role with `NOSUPERUSER NOBYPASSRLS`, applies migrations to ephemeral PostgreSQL 16, and runs the API/integration suite through that role.
+- Added integration checks for unscoped tenant reads and attempted cross-business membership escalation.
+- GitHub Actions run 49660731370 passed: TypeScript validation, all 30 tests (21 unit/security + 9 PostgreSQL integration), migrations 001–004, production frontend build, and dependency audit (zero reported vulnerabilities).
+- Applied migration 004 to the isolated Neon staging branch `amal-staging` (`br-broad-moon-awxhzov2`) only. Created a least-privilege `amal_app` role on staging; verified `rolsuper=false`, `rolbypassrls=false`, `rolcreaterole=false`, and `rolcreatedb=false`.
+- Live staging role checks verified that the owner sees its own tenant, cannot see a suspended second tenant or its menu category, can write within its own tenant, and cannot grant itself membership in the second tenant.
+- All temporary staging test rows were deleted and verified absent. Staging compute `ep-green-frog-awp69uo1` was suspended after verification (state: idle).
+- Production Neon was not changed. The staging `amal_app` credential is not wired into any deployment.
+
+**RLS status: implemented and verified in ephemeral CI PostgreSQL and isolated Neon staging using a non-owner, NOBYPASSRLS role. Production rollout still requires separate owner approval and production runtime credentials.**
+
+
+## Tenant membership policy hardening — 2026-12-16
+
+- Added migration `005_tenant_membership_policy_hardening.sql`.
+- Business owners can add manager/staff memberships and change manager/staff roles, but cannot promote a member to owner or delete the owner membership. Super Admin retains platform-level override.
+- Cross-business membership grants are denied at the database policy layer.
+- Staff can access menu content but cannot read business audit logs or QR management records; managers and owners can access those operational records.
+- Added live PostgreSQL integration coverage for owner staff invitations, blocked ownership escalation, blocked cross-tenant membership grants, and preservation of the owner membership.
+- GitHub Actions run 49661303958 passed: TypeScript validation, all 31 tests (21 unit/security + 10 live PostgreSQL integration), migrations 001–005, production frontend build, and dependency audit (zero reported vulnerabilities).
+- Applied migration 005 to the Neon staging branch only. Live staging role checks confirmed staff cannot read audit logs or QR records, managers can, owners can invite staff, cross-tenant grants and ownership escalation are rejected, and the owner membership cannot be deleted by its owner.
+- Staging test users, businesses, categories, audit records, and QR rows were removed and verified absent. The staging compute was suspended (idle).
+
+**Tenant RLS and membership hardening: verified in CI and Neon staging. Production remains unchanged and requires a separately approved rollout.**
+
+
+- Reconciled the isolated Neon staging `schema_migrations` ledger with exact SHA-256 checksums for migrations 001–005, so subsequent migration-runner executions recognize the verified schema state and reject altered applied files.

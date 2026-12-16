@@ -11,6 +11,7 @@ export interface Business {
   tagline: string;
   category: string; // e.g., 'Restaurant', 'Cafe', 'Hotel', 'Juice House', 'Bakery'
   status: BusinessStatus;
+  membershipRole?: 'owner' | 'manager' | 'staff';
   subscriptionTier: SubscriptionTier;
   subscriptionExpires: string;
   logoUrl: string;

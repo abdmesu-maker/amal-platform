@@ -1,21 +1,26 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import { Store, Utensils, QrCode, PieChart, Settings, Plus, Trash2, Edit, Download, Copy, Check, Eye, DollarSign, Sparkles, Image, Video } from 'lucide-react';
+import { Store, Utensils, QrCode, PieChart, BarChart3, Settings, Plus, Trash2, Edit, Download, Copy, Check, Image, Video } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
+import { BusinessOrdersPanel } from './BusinessOrdersPanel';
+import { BusinessReportsPanel } from './BusinessReportsPanel';
+import { BusinessSubscriptionPanel } from './BusinessSubscriptionPanel';
 
 export const BusinessDashboard: React.FC = () => {
   const { 
-    businesses, activeBusinessId, categories, products, 
-    updateBusinessProfile, addCategory, deleteCategory, 
-    addProduct, deleteProduct, toggleProductAvailability,
+    businesses, activeBusinessId, categories, products, tickets, showToast, 
+    updateBusinessProfile, addCategory, updateCategory, deleteCategory, 
+    addProduct, updateProduct, deleteProduct, toggleProductAvailability,
     createSupportTicket
   } = useApp();
 
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'menu' | 'qr' | 'profile' | 'support'>('dashboard');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'menu' | 'orders' | 'reports' | 'subscription' | 'qr' | 'profile' | 'support'>('dashboard');
   
   // Modal states
   const [catModalOpen, setCatModalOpen] = useState(false);
   const [prodModalOpen, setProdModalOpen] = useState(false);
+  const [editingCategoryId, setEditingCategoryId] = useState<string | null>(null);
+  const [editingProductId, setEditingProductId] = useState<string | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
 
   // New Category Form
@@ -37,12 +42,37 @@ export const BusinessDashboard: React.FC = () => {
 
   // Support Form
   const [supportForm, setSupportForm] = useState({ subject: '', message: '', priority: 'medium' as const });
+  const [profileForm, setProfileForm] = useState({ name: '', tagline: '', phone: '', whatsapp: '', address: '' });
 
   const activeBiz = businesses.find(b => b.id === activeBusinessId) || businesses[0];
-  const bizCategories = categories.filter(c => c.businessId === activeBiz.id);
-  const bizProducts = products.filter(p => p.businessId === activeBiz.id);
+  useEffect(() => {
+    if (!activeBiz) return;
+    setProfileForm({
+      name: activeBiz.name, tagline: activeBiz.tagline, phone: activeBiz.phone,
+      whatsapp: activeBiz.whatsapp, address: activeBiz.address,
+    });
+  }, [activeBiz?.id]);
+  const bizCategories = activeBiz ? categories.filter(c => c.businessId === activeBiz.id) : [];
+  const bizProducts = activeBiz ? products.filter(p => p.businessId === activeBiz.id) : [];
 
-  const publicUrl = `https://amal.et/m/${activeBiz.slug}`;
+  // Fail closed if membership metadata is missing; the API remains the authorization boundary.
+  const membershipRole = activeBiz?.membershipRole || 'staff';
+  const canManageMenu = membershipRole === 'owner' || membershipRole === 'manager';
+  const isBusinessOwner = membershipRole === 'owner';
+  const canGenerateQr = canManageMenu;
+  const publicUrl = activeBiz ? `${window.location.origin}/m/${activeBiz.slug}` : '';
+
+  if (!activeBiz) {
+    return (
+      <main className="min-h-screen bg-[#FAF9F5] text-[#08261B] flex items-center justify-center p-6">
+        <section className="max-w-md rounded-2xl bg-white border border-gray-200 p-8 text-center space-y-3 shadow-lg">
+          <h1 className="text-xl font-black">Business workspace unavailable</h1>
+          <p className="text-sm text-gray-600">Your business workspace could not be loaded. Refresh this page or contact AMAL support if the problem continues.</p>
+          <button onClick={() => window.location.reload()} className="px-5 py-3 rounded-xl bg-[#08261B] text-white font-bold text-sm">Refresh workspace</button>
+        </section>
+      </main>
+    );
+  }
 
   const handleCopyLink = () => {
     navigator.clipboard.writeText(publicUrl);
@@ -50,36 +80,46 @@ export const BusinessDashboard: React.FC = () => {
     setTimeout(() => setCopiedLink(false), 2000);
   };
 
-  const handleAddCategory = (e: React.FormEvent) => {
+  const handleSaveCategory = async (e: React.FormEvent) => {
     e.preventDefault();
-    addCategory({
+    const existing = bizCategories.find(item => item.id === editingCategoryId);
+    const category = {
+      id: editingCategoryId || '',
       businessId: activeBiz.id,
       name: { en: catForm.nameEn, am: catForm.nameAm || catForm.nameEn, om: catForm.nameOm || catForm.nameEn },
-      displayOrder: bizCategories.length + 1,
-      isActive: true
-    });
+      displayOrder: existing?.displayOrder ?? bizCategories.length + 1,
+      isActive: existing?.isActive ?? true,
+    };
+    if (editingCategoryId) await updateCategory(category);
+    else await addCategory(category);
+    setEditingCategoryId(null);
     setCatForm({ nameEn: '', nameAm: '', nameOm: '' });
     setCatModalOpen(false);
   };
 
-  const handleAddProduct = (e: React.FormEvent) => {
+  const handleSaveProduct = async (e: React.FormEvent) => {
     e.preventDefault();
-    addProduct({
+    const existing = bizProducts.find(item => item.id === editingProductId);
+    const product = {
       businessId: activeBiz.id,
-      categoryId: prodForm.categoryId || bizCategories[0]?.id || 'c1',
+      categoryId: prodForm.categoryId || bizCategories[0]?.id || '',
       name: { en: prodForm.nameEn, am: prodForm.nameAm || prodForm.nameEn, om: prodForm.nameOm || prodForm.nameEn },
       description: { en: prodForm.descEn, am: prodForm.descAm || prodForm.descEn, om: prodForm.descOm || prodForm.descEn },
       priceETB: Number(prodForm.priceETB),
       promotionalPriceETB: prodForm.promoPriceETB ? Number(prodForm.promoPriceETB) : undefined,
       image: prodForm.image,
       videoUrl: prodForm.videoUrl || undefined,
-      isAvailable: true,
+      isAvailable: existing?.isAvailable ?? true,
       isRecommended: prodForm.isRecommended,
       isPopular: prodForm.isPopular,
-      tags: prodForm.tags.split(',').map(t => t.trim()),
-      ingredients: { en: ['Teff', 'Spices'], am: ['ጤፍ', 'ቅመም'], om: ['Teff', 'Qamamii'] },
-      displayOrder: bizProducts.length + 1
-    });
+      tags: prodForm.tags.split(',').map(t => t.trim()).filter(Boolean),
+      ingredients: existing?.ingredients || { en: [], am: [], om: [] },
+      allergens: existing?.allergens || [],
+      displayOrder: existing?.displayOrder ?? bizProducts.length + 1,
+    };
+    if (editingProductId && existing) await updateProduct({ ...product, id: existing.id });
+    else await addProduct(product);
+    setEditingProductId(null);
     setProdModalOpen(false);
   };
 
@@ -112,11 +152,29 @@ export const BusinessDashboard: React.FC = () => {
             <Utensils className="w-4 h-4 text-[#F5B82E]" /> Menu Management ({bizProducts.length})
           </button>
           <button
+            onClick={() => setActiveTab('orders')}
+            className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl font-bold transition-all ${activeTab === 'orders' ? 'bg-[#15803D] text-white shadow-lg' : 'text-gray-300 hover:bg-[#0F3D2E]'}`}
+          >
+            <Utensils className="w-4 h-4 text-[#F5B82E]" /> Customer Orders
+          </button>
+          {(membershipRole === 'owner' || membershipRole === 'manager') && <button
+            onClick={() => setActiveTab('reports')}
+            className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl font-bold transition-all ${activeTab === 'reports' ? 'bg-[#15803D] text-white shadow-lg' : 'text-gray-300 hover:bg-[#0F3D2E]'}`}
+          >
+            <BarChart3 className="w-4 h-4 text-emerald-400" /> Reports & Performance
+          </button>}
+          {isBusinessOwner && <button
+            onClick={() => setActiveTab('subscription')}
+            className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl font-bold transition-all ${activeTab === 'subscription' ? 'bg-[#15803D] text-white shadow-lg' : 'text-gray-300 hover:bg-[#0F3D2E]'}`}
+          >
+            <Store className="w-4 h-4 text-[#F5B82E]" /> Subscription & Billing
+          </button>}
+          {canGenerateQr && activeBiz.status === 'active' && <button
             onClick={() => setActiveTab('qr')}
             className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl font-bold transition-all ${activeTab === 'qr' ? 'bg-[#15803D] text-white shadow-lg' : 'text-gray-300 hover:bg-[#0F3D2E]'}`}
           >
             <QrCode className="w-4 h-4 text-blue-400" /> QR Code Generator
-          </button>
+          </button>}
           <button
             onClick={() => setActiveTab('profile')}
             className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl font-bold transition-all ${activeTab === 'profile' ? 'bg-[#15803D] text-white shadow-lg' : 'text-gray-300 hover:bg-[#0F3D2E]'}`}
@@ -140,47 +198,39 @@ export const BusinessDashboard: React.FC = () => {
           <div className="space-y-8 animate-fade-in">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
-                <h1 className="text-3xl font-black text-[#08261B]">Business Owner Dashboard</h1>
-                <p className="text-sm text-gray-600">Track customer engagement, popular dishes, and QR code scans for {activeBiz.name}.</p>
+                <h1 className="text-3xl font-black text-[#08261B]">{membershipRole === 'owner' ? 'Business Owner Dashboard' : membershipRole === 'manager' ? 'Business Manager Dashboard' : 'Staff Dashboard'}</h1>
+                <p className="text-sm text-gray-600">Manage the digital menu and QR access for {activeBiz.name}.</p>
+                {canGenerateQr && activeBiz.status !== 'active' && (
+                  <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-900">
+                    Your business menu is awaiting approval. You can prepare categories and products now; public menu access and QR downloads unlock after approval.
+                  </p>
+                )}
               </div>
-              <button
+              {canGenerateQr && activeBiz.status === 'active' && <button
                 onClick={() => setActiveTab('qr')}
                 className="px-6 py-3 rounded-xl bg-[#08261B] text-white font-bold text-xs flex items-center gap-2 shadow-lg hover:bg-[#0F3D2E]"
               >
                 <QrCode className="w-4 h-4 text-[#F5B82E]" /> Get Table QR Code
-              </button>
+              </button>}
             </div>
 
-            {/* Stats Cards */}
+            {/* Live inventory counts — engagement analytics are not enabled yet. */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-              
               <div className="bg-white p-6 rounded-2xl shadow-xl border border-gray-200 space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-gray-500 uppercase">Total Menu Views</span>
-                  <Eye className="w-5 h-5 text-emerald-600" />
-                </div>
-                <div className="text-3xl font-black text-[#08261B]">{activeBiz.stats.totalViews.toLocaleString()}</div>
-                <div className="text-xs text-emerald-600 font-semibold">+12% this week</div>
+                <span className="text-xs font-bold text-gray-500 uppercase">Menu Categories</span>
+                <div className="text-3xl font-black text-[#08261B]">{bizCategories.length.toLocaleString()}</div>
+                <div className="text-xs text-gray-500">Categories in this menu</div>
               </div>
-
               <div className="bg-white p-6 rounded-2xl shadow-xl border border-gray-200 space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-gray-500 uppercase">QR Code Scans</span>
-                  <QrCode className="w-5 h-5 text-blue-600" />
-                </div>
-                <div className="text-3xl font-black text-[#08261B]">{activeBiz.stats.qrScans.toLocaleString()}</div>
-                <div className="text-xs text-blue-600 font-semibold">Scanned from tables</div>
+                <span className="text-xs font-bold text-gray-500 uppercase">Menu Items</span>
+                <div className="text-3xl font-black text-[#08261B]">{bizProducts.length.toLocaleString()}</div>
+                <div className="text-xs text-gray-500">Products configured</div>
               </div>
-
               <div className="bg-white p-6 rounded-2xl shadow-xl border border-gray-200 space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-gray-500 uppercase">Customer Favorites</span>
-                  <Sparkles className="w-5 h-5 text-amber-500" />
-                </div>
-                <div className="text-3xl font-black text-[#08261B]">{activeBiz.stats.favoritesCount}</div>
-                <div className="text-xs text-amber-600 font-semibold">Saved by customers</div>
+                <span className="text-xs font-bold text-gray-500 uppercase">Available Items</span>
+                <div className="text-3xl font-black text-[#08261B]">{bizProducts.filter(item => item.isAvailable).length.toLocaleString()}</div>
+                <div className="text-xs text-gray-500">Currently marked available</div>
               </div>
-
             </div>
 
             {/* Popular Items Showcase */}
@@ -205,6 +255,10 @@ export const BusinessDashboard: React.FC = () => {
           </div>
         )}
 
+        {activeTab === 'orders' && <BusinessOrdersPanel businessId={activeBiz.id} />}
+        {activeTab === 'reports' && (membershipRole === 'owner' || membershipRole === 'manager') && <BusinessReportsPanel businessId={activeBiz.id} />}
+        {activeTab === 'subscription' && isBusinessOwner && <BusinessSubscriptionPanel businessId={activeBiz.id} />}
+
         {/* MENU MANAGEMENT TAB */}
         {activeTab === 'menu' && (
           <div className="space-y-6 animate-fade-in">
@@ -213,20 +267,20 @@ export const BusinessDashboard: React.FC = () => {
                 <h1 className="text-3xl font-black text-[#08261B]">Digital Menu Management</h1>
                 <p className="text-sm text-gray-600">Organize categories, add food items with photographs, videos, and ETB pricing.</p>
               </div>
-              <div className="flex items-center gap-3">
+              {canManageMenu && <div className="flex items-center gap-3">
                 <button
-                  onClick={() => setCatModalOpen(true)}
+                  onClick={() => { setEditingCategoryId(null); setCatForm({ nameEn: '', nameAm: '', nameOm: '' }); setCatModalOpen(true); }}
                   className="px-4 py-2.5 rounded-xl bg-white hover:bg-gray-100 text-[#08261B] font-bold text-xs border border-gray-300 shadow-sm"
                 >
                   + Add Category
                 </button>
                 <button
-                  onClick={() => setProdModalOpen(true)}
+                  onClick={() => { setEditingProductId(null); setProdForm({ ...prodForm, categoryId: bizCategories[0]?.id || '' }); setProdModalOpen(true); }}
                   className="px-5 py-2.5 rounded-xl bg-[#08261B] hover:bg-[#0F3D2E] text-white font-bold text-xs shadow-lg"
                 >
                   + Add Menu Item
                 </button>
-              </div>
+              </div>}
             </div>
 
             {/* Categories & Products list */}
@@ -240,12 +294,15 @@ export const BusinessDashboard: React.FC = () => {
                         <h3 className="font-black text-lg text-[#08261B]">{cat.name.en} <span className="text-xs font-normal text-gray-500">({cat.name.am} / {cat.name.om})</span></h3>
                         <p className="text-xs text-gray-500">{cat.description?.en}</p>
                       </div>
-                      <button
+                      {canManageMenu && <div className="flex items-center gap-3"><button
+                        onClick={() => { setEditingCategoryId(cat.id); setCatForm({ nameEn: cat.name.en, nameAm: cat.name.am, nameOm: cat.name.om }); setCatModalOpen(true); }}
+                        className="text-emerald-700 hover:text-emerald-900 text-xs font-bold"
+                      >Edit Category</button><button
                         onClick={() => deleteCategory(cat.id)}
                         className="text-red-500 hover:text-red-700 text-xs font-bold"
                       >
                         Delete Category
-                      </button>
+                      </button></div>}
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -272,7 +329,20 @@ export const BusinessDashboard: React.FC = () => {
                             </div>
                           </div>
 
-                          <div className="flex items-center gap-2">
+                          {canManageMenu && <div className="flex items-center gap-2"><button
+                              onClick={() => {
+                                setEditingProductId(item.id);
+                                setProdForm({
+                                  categoryId: item.categoryId, nameEn: item.name.en, nameAm: item.name.am, nameOm: item.name.om,
+                                  descEn: item.description.en, descAm: item.description.am, descOm: item.description.om,
+                                  priceETB: item.priceETB, promoPriceETB: item.promotionalPriceETB,
+                                  image: item.image, videoUrl: item.videoUrl || '',
+                                  isRecommended: item.isRecommended, isPopular: item.isPopular, tags: item.tags.join(', '),
+                                });
+                                setProdModalOpen(true);
+                              }}
+                              className="px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-100 text-blue-800"
+                            >Edit</button>
                             <button
                               onClick={() => toggleProductAvailability(item.id)}
                               className={`px-3 py-1.5 rounded-lg text-xs font-bold ${item.isAvailable ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}`}
@@ -285,7 +355,7 @@ export const BusinessDashboard: React.FC = () => {
                             >
                               <Trash2 className="w-4 h-4" />
                             </button>
-                          </div>
+                          </div>}
                         </div>
                       ))}
                     </div>
@@ -297,7 +367,7 @@ export const BusinessDashboard: React.FC = () => {
         )}
 
         {/* QR CODE GENERATOR TAB */}
-        {activeTab === 'qr' && (
+        {activeTab === 'qr' && canGenerateQr && activeBiz.status === 'active' && (
           <div className="space-y-8 animate-fade-in">
             <div>
               <h1 className="text-3xl font-black text-[#08261B]">Real QR Code Generator</h1>
@@ -348,13 +418,13 @@ export const BusinessDashboard: React.FC = () => {
                 <div className="bg-white rounded-3xl p-8 shadow-xl border border-gray-200 space-y-4">
                   <h3 className="font-extrabold text-lg text-[#08261B]">Printable Table Tent Design</h3>
                   <p className="text-xs text-gray-600">
-                    Our QR codes are vector-encoded and guaranteed scannable by any Android or iOS camera without installing apps.
+                    QR codes are vector-encoded for scanning with standard Android and iOS camera apps.
                   </p>
 
                   <ul className="space-y-3 text-xs text-gray-700">
                     <li className="flex items-center gap-2">✓ Encodes direct URL: <code className="text-emerald-700 font-bold">amal.et/m/{activeBiz.slug}</code></li>
                     <li className="flex items-center gap-2">✓ High error correction level (H) for durable printing</li>
-                    <li className="flex items-center gap-2">✓ Real-time scan telemetry tracking</li>
+                    <li className="flex items-center gap-2">✓ Opens the public menu directly; no customer app or account required</li>
                   </ul>
                 </div>
               </div>
@@ -372,13 +442,14 @@ export const BusinessDashboard: React.FC = () => {
             </div>
 
             <div className="bg-white rounded-3xl p-8 shadow-xl border border-gray-200 space-y-6 max-w-2xl">
-              <form onSubmit={(e) => { e.preventDefault(); updateBusinessProfile(activeBiz); }} className="space-y-4">
+              <form onSubmit={(e) => { e.preventDefault(); updateBusinessProfile({ ...activeBiz, ...profileForm }); }} className="space-y-4">
                 <div>
                   <label className="block text-xs font-bold text-gray-700 uppercase mb-1">Business Name</label>
                   <input
                     type="text"
-                    value={activeBiz.name}
-                    onChange={e => updateBusinessProfile({...activeBiz, name: e.target.value})}
+                    disabled={!isBusinessOwner}
+                    value={profileForm.name}
+                    onChange={e => setProfileForm(previous => ({ ...previous, name: e.target.value }))}
                     className="w-full px-4 py-3 rounded-xl border border-gray-300 text-sm font-bold"
                   />
                 </div>
@@ -387,8 +458,9 @@ export const BusinessDashboard: React.FC = () => {
                   <label className="block text-xs font-bold text-gray-700 uppercase mb-1">Tagline</label>
                   <input
                     type="text"
-                    value={activeBiz.tagline}
-                    onChange={e => updateBusinessProfile({...activeBiz, tagline: e.target.value})}
+                    disabled={!isBusinessOwner}
+                    value={profileForm.tagline}
+                    onChange={e => setProfileForm(previous => ({ ...previous, tagline: e.target.value }))}
                     className="w-full px-4 py-3 rounded-xl border border-gray-300 text-sm"
                   />
                 </div>
@@ -398,8 +470,9 @@ export const BusinessDashboard: React.FC = () => {
                     <label className="block text-xs font-bold text-gray-700 uppercase mb-1">Phone Number</label>
                     <input
                       type="text"
-                      value={activeBiz.phone}
-                      onChange={e => updateBusinessProfile({...activeBiz, phone: e.target.value})}
+                      value={profileForm.phone}
+                      disabled={!isBusinessOwner}
+                      onChange={e => setProfileForm(previous => ({ ...previous, phone: e.target.value }))}
                       className="w-full px-4 py-3 rounded-xl border border-gray-300 text-sm"
                     />
                   </div>
@@ -407,8 +480,9 @@ export const BusinessDashboard: React.FC = () => {
                     <label className="block text-xs font-bold text-gray-700 uppercase mb-1">WhatsApp Contact</label>
                     <input
                       type="text"
-                      value={activeBiz.whatsapp}
-                      onChange={e => updateBusinessProfile({...activeBiz, whatsapp: e.target.value})}
+                      value={profileForm.whatsapp}
+                      disabled={!isBusinessOwner}
+                      onChange={e => setProfileForm(previous => ({ ...previous, whatsapp: e.target.value }))}
                       className="w-full px-4 py-3 rounded-xl border border-gray-300 text-sm"
                     />
                   </div>
@@ -418,18 +492,19 @@ export const BusinessDashboard: React.FC = () => {
                   <label className="block text-xs font-bold text-gray-700 uppercase mb-1">Address / Location</label>
                   <input
                     type="text"
-                    value={activeBiz.address}
-                    onChange={e => updateBusinessProfile({...activeBiz, address: e.target.value})}
+                    disabled={!isBusinessOwner}
+                    value={profileForm.address}
+                    onChange={e => setProfileForm(previous => ({ ...previous, address: e.target.value }))}
                     className="w-full px-4 py-3 rounded-xl border border-gray-300 text-sm"
                   />
                 </div>
 
-                <button
+                {isBusinessOwner && <button
                   type="submit"
                   className="px-8 py-3.5 rounded-xl bg-[#08261B] hover:bg-[#0F3D2E] text-white font-bold text-sm shadow-lg"
                 >
                   Save Profile Changes
-                </button>
+                </button>}
               </form>
             </div>
           </div>
@@ -444,16 +519,20 @@ export const BusinessDashboard: React.FC = () => {
             </div>
 
             <div className="bg-white rounded-3xl p-8 shadow-xl border border-gray-200 max-w-xl space-y-6">
-              <form onSubmit={(e) => {
+              <form onSubmit={async (e) => {
                 e.preventDefault();
-                createSupportTicket({
-                  businessId: activeBiz.id,
-                  businessName: activeBiz.name,
-                  subject: supportForm.subject,
-                  message: supportForm.message,
-                  priority: supportForm.priority
-                });
-                setSupportForm({ subject: '', message: '', priority: 'medium' });
+                try {
+                  await createSupportTicket({
+                    businessId: activeBiz.id,
+                    businessName: activeBiz.name,
+                    subject: supportForm.subject,
+                    message: supportForm.message,
+                    priority: supportForm.priority
+                  });
+                  setSupportForm({ subject: '', message: '', priority: 'medium' });
+                } catch (error) {
+                  showToast(error instanceof Error ? error.message : 'Unable to submit support request', 'error');
+                }
               }} className="space-y-4">
                 <div>
                   <label className="block text-xs font-bold text-gray-700 uppercase mb-1">Subject</label>
@@ -487,17 +566,33 @@ export const BusinessDashboard: React.FC = () => {
                 </button>
               </form>
             </div>
+
+            <div className="space-y-3">
+              <h2 className="text-lg font-black text-[#08261B]">Your support requests</h2>
+              {tickets.filter(ticket => ticket.businessId === activeBiz.id).length === 0 ? (
+                <p className="rounded-2xl bg-white border border-gray-200 p-5 text-sm text-gray-500">No support requests submitted yet.</p>
+              ) : tickets.filter(ticket => ticket.businessId === activeBiz.id).map(ticket => (
+                <article key={ticket.id} className="rounded-2xl bg-white border border-gray-200 p-5 space-y-2">
+                  <div className="flex flex-wrap justify-between gap-2">
+                    <h3 className="font-bold text-[#08261B]">{ticket.subject}</h3>
+                    <span className="text-xs font-bold capitalize text-emerald-700">{ticket.status.replace('_', ' ')}</span>
+                  </div>
+                  <p className="text-sm text-gray-600">{ticket.message}</p>
+                  <p className="text-xs text-gray-400">Priority: {ticket.priority} · {new Date(ticket.createdAt).toLocaleString()}</p>
+                </article>
+              ))}
+            </div>
           </div>
         )}
 
       </main>
 
       {/* Add Category Modal */}
-      {catModalOpen && (
+      {canManageMenu && catModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
           <div className="bg-white rounded-3xl max-w-md w-full p-8 shadow-2xl space-y-6">
-            <h3 className="text-xl font-black text-[#08261B]">Add New Menu Category</h3>
-            <form onSubmit={handleAddCategory} className="space-y-4">
+            <h3 className="text-xl font-black text-[#08261B]">{editingCategoryId ? 'Edit Menu Category' : 'Add New Menu Category'}</h3>
+            <form onSubmit={handleSaveCategory} className="space-y-4">
               <div>
                 <label className="block text-xs font-bold text-gray-700 uppercase mb-1">Category Name (English)</label>
                 <input
@@ -541,7 +636,7 @@ export const BusinessDashboard: React.FC = () => {
                   type="submit"
                   className="px-6 py-2.5 rounded-xl bg-[#08261B] text-white font-bold text-xs shadow-md"
                 >
-                  Add Category
+                  {editingCategoryId ? 'Save Category' : 'Add Category'}
                 </button>
               </div>
             </form>
@@ -550,11 +645,11 @@ export const BusinessDashboard: React.FC = () => {
       )}
 
       {/* Add Product Modal */}
-      {prodModalOpen && (
+      {canManageMenu && prodModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
           <div className="bg-white rounded-3xl max-w-lg w-full p-8 shadow-2xl space-y-6 max-h-[90vh] overflow-y-auto">
-            <h3 className="text-xl font-black text-[#08261B]">Add New Menu Item</h3>
-            <form onSubmit={handleAddProduct} className="space-y-4">
+            <h3 className="text-xl font-black text-[#08261B]">{editingProductId ? 'Edit Menu Item' : 'Add New Menu Item'}</h3>
+            <form onSubmit={handleSaveProduct} className="space-y-4">
               <div>
                 <label className="block text-xs font-bold text-gray-700 uppercase mb-1">Category</label>
                 <select
@@ -668,7 +763,7 @@ export const BusinessDashboard: React.FC = () => {
                   type="submit"
                   className="px-6 py-2.5 rounded-xl bg-[#08261B] text-white font-bold text-xs shadow-md"
                 >
-                  Add Menu Item
+                  {editingProductId ? 'Save Changes' : 'Add Menu Item'}
                 </button>
               </div>
             </form>

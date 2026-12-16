@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
+import { AdminSubscriptionPaymentsPanel } from './AdminSubscriptionPaymentsPanel';
 import { ShieldAlert, Store, QrCode, Eye, CheckCircle2, XCircle, AlertTriangle, LifeBuoy, FileText, Settings, TrendingUp, DollarSign, Search } from 'lucide-react';
 
 export const SuperAdminDashboard: React.FC = () => {
-  const { businesses, updateBusinessStatus, updateBusinessSubscription, tickets, updateTicketStatus, auditLogs } = useApp();
+  const { businesses, updateBusinessStatus, tickets, updateTicketStatus, auditLogs } = useApp();
   const [activeTab, setActiveTab] = useState<'overview' | 'businesses' | 'subscriptions' | 'support' | 'logs'>('overview');
   const [searchTerm, setSearchTerm] = useState('');
 
@@ -11,8 +12,6 @@ export const SuperAdminDashboard: React.FC = () => {
   const totalBusinesses = businesses.length;
   const activeBusinesses = businesses.filter(b => b.status === 'active').length;
   const pendingBusinesses = businesses.filter(b => b.status === 'pending').length;
-  const totalViews = businesses.reduce((acc, b) => acc + b.stats.totalViews, 0);
-  const totalQrScans = businesses.reduce((acc, b) => acc + b.stats.qrScans, 0);
 
   const filteredBusinesses = businesses.filter(b => 
     b.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -76,7 +75,7 @@ export const SuperAdminDashboard: React.FC = () => {
           <div className="space-y-8 animate-fade-in">
             <div>
               <h1 className="text-3xl font-black text-[#08261B]">Platform Intelligence Dashboard</h1>
-              <p className="text-sm text-gray-600">Real-time metrics across Jimma hospitality businesses and customer engagement.</p>
+              <p className="text-sm text-gray-600">Business approvals and account controls. Engagement analytics are not part of the current MVP.</p>
             </div>
 
             {/* Bento Stats Grid */}
@@ -96,8 +95,8 @@ export const SuperAdminDashboard: React.FC = () => {
                   <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">Total Menu Views</span>
                   <Eye className="w-5 h-5 text-blue-600" />
                 </div>
-                <div className="text-3xl font-black text-[#08261B]">{totalViews.toLocaleString()}</div>
-                <div className="text-xs text-blue-600 font-semibold">+18% this month</div>
+                <div className="text-xl font-black text-[#08261B]">Not tracked</div>
+                <div className="text-xs text-gray-500 font-semibold">Analytics are not enabled in this MVP</div>
               </div>
 
               <div className="bg-white p-6 rounded-2xl shadow-lg border border-gray-200 space-y-2">
@@ -105,8 +104,8 @@ export const SuperAdminDashboard: React.FC = () => {
                   <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">QR Code Scans</span>
                   <QrCode className="w-5 h-5 text-purple-600" />
                 </div>
-                <div className="text-3xl font-black text-[#08261B]">{totalQrScans.toLocaleString()}</div>
-                <div className="text-xs text-purple-600 font-semibold">Mobile browser visits</div>
+                <div className="text-xl font-black text-[#08261B]">Not tracked</div>
+                <div className="text-xs text-gray-500 font-semibold">QR scan analytics are not enabled</div>
               </div>
 
               <div className="bg-white p-6 rounded-2xl shadow-lg border border-gray-200 space-y-2">
@@ -223,8 +222,7 @@ export const SuperAdminDashboard: React.FC = () => {
                           </span>
                         </td>
                         <td className="p-4 text-xs text-gray-600">
-                          <div>Views: {biz.stats.totalViews}</div>
-                          <div>Scans: {biz.stats.qrScans}</div>
+                          <div>Engagement analytics not enabled</div>
                         </td>
                         <td className="p-4 text-right space-x-2">
                           {biz.status === 'active' ? (
@@ -260,6 +258,8 @@ export const SuperAdminDashboard: React.FC = () => {
               <p className="text-sm text-gray-600">Upgrade or configure tenant subscription plans and feature limits.</p>
             </div>
 
+            <AdminSubscriptionPaymentsPanel />
+
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               {businesses.map(biz => (
                 <div key={biz.id} className="bg-white rounded-2xl p-6 shadow-xl border border-gray-200 space-y-4 flex flex-col justify-between">
@@ -273,16 +273,8 @@ export const SuperAdminDashboard: React.FC = () => {
                   </div>
 
                   <div className="pt-4 border-t border-gray-100 space-y-2">
-                    <label className="block text-xs font-bold text-gray-700 uppercase">Change Tier</label>
-                    <select
-                      value={biz.subscriptionTier}
-                      onChange={(e) => updateBusinessSubscription(biz.id, e.target.value as any, biz.subscriptionExpires)}
-                      className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs bg-white font-bold"
-                    >
-                      <option value="STANDARD">STANDARD</option>
-                      <option value="PREMIUM">PREMIUM</option>
-                      <option value="PREMIUM++">PREMIUM++</option>
-                    </select>
+                    <label className="block text-xs font-bold text-gray-700 uppercase">Plan changes</label>
+                    <p className="text-xs text-gray-600">Plan changes are disabled until manual subscription payment verification is implemented.</p>
                   </div>
                 </div>
               ))}

@@ -38,7 +38,7 @@ export const PlatformLanding: React.FC = () => {
       status: 'pending',
       subscriptionTier: form.subscriptionTier,
       password: form.password,
-      subscriptionExpires: '2027-12-31',
+      subscriptionExpires: '',
       logoUrl: 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&q=80&w=400',
       coverUrl: 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&q=80&w=1200',
       description: form.description || 'Welcome to our digital menu.',
@@ -223,8 +223,8 @@ export const PlatformLanding: React.FC = () => {
         <div className="max-w-7xl mx-auto space-y-16">
           <div className="text-center max-w-3xl mx-auto space-y-4">
             <h2 className="text-xs uppercase font-extrabold tracking-widest text-[#15803D]">FLEXIBLE SAAS PLANS</h2>
-            <h3 className="text-3xl sm:text-4xl font-black text-[#08261B]">Choose the Perfect Tier for Your Business</h3>
-            <p className="text-gray-600">Transparent pricing designed for independent coffee houses, hotels, and multi-branch restaurants.</p>
+            <h3 className="text-3xl sm:text-4xl font-black text-[#08261B]">Start Free with AMAL Standard</h3>
+            <p className="text-gray-600">Start with a free digital menu and QR code. Advanced business tools will be introduced in later releases.</p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
@@ -234,14 +234,14 @@ export const PlatformLanding: React.FC = () => {
               <div className="space-y-6">
                 <div>
                   <span className="text-xs font-bold text-gray-500 uppercase tracking-widest">STANDARD</span>
-                  <div className="text-xl font-black text-[#08261B] mt-2">Pricing on request</div>
-                  <p className="text-xs text-gray-600 mt-2">Essential digital menu presence for cozy cafés and juice bars.</p>
+                  <div className="text-xl font-black text-[#08261B] mt-2">Free forever</div>
+                  <p className="text-xs text-gray-600 mt-2">A simple digital presence for hospitality businesses getting started with QR menus.</p>
                 </div>
                 <ul className="space-y-3 text-sm text-gray-600">
                   <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-emerald-600" /> Digital business presence</li>
                   <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-emerald-600" /> Real QR code generation</li>
                   <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-emerald-600" /> Basic menu customization</li>
-                  <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-emerald-600" /> Essential scan analytics</li>
+                  <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-emerald-600" /> Mobile-friendly public menu with no app required</li>
                 </ul>
               </div>
               <button
@@ -255,13 +255,13 @@ export const PlatformLanding: React.FC = () => {
             {/* Premium */}
             <div className="bg-gradient-to-br from-[#08261B] to-[#0F3D2E] text-white rounded-3xl p-8 shadow-2xl border-2 border-[#F5B82E] flex flex-col justify-between relative transform md:-translate-y-4">
               <div className="absolute -top-4 left-1/2 transform -translate-x-1/2 px-4 py-1 rounded-full bg-[#F5B82E] text-[#08261B] text-xs font-black tracking-widest uppercase shadow-md">
-                MOST POPULAR
+                PLANNED
               </div>
               <div className="space-y-6">
                 <div>
                   <span className="text-xs font-bold text-[#F5B82E] uppercase tracking-widest">PREMIUM</span>
-                  <div className="text-xl font-black text-white mt-2">Pricing on request</div>
-                  <p className="text-xs text-gray-300 mt-2">Advanced media options and promotional features for busy restaurants.</p>
+                  <div className="text-xl font-black text-white mt-2">Not available yet</div>
+                  <p className="text-xs text-gray-300 mt-2">Planned growth tools. This plan is not available in the current MVP.</p>
                 </div>
                 <ul className="space-y-3 text-sm text-gray-200">
                   <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-[#F5B82E]" /> Everything in Standard</li>
@@ -272,10 +272,10 @@ export const PlatformLanding: React.FC = () => {
                 </ul>
               </div>
               <button
-                onClick={() => setRegisterModalOpen(true)}
-                className="mt-8 w-full py-3.5 rounded-xl bg-[#F5B82E] text-[#08261B] font-black text-sm hover:bg-[#e0a624] transition-colors shadow-lg"
+                disabled
+                className="mt-8 w-full py-3.5 rounded-xl bg-gray-200 text-gray-500 font-black text-sm cursor-not-allowed"
               >
-                Choose Premium Plan
+                Coming in a future release
               </button>
             </div>
 
@@ -284,8 +284,8 @@ export const PlatformLanding: React.FC = () => {
               <div className="space-y-6">
                 <div>
                   <span className="text-xs font-bold text-emerald-700 uppercase tracking-widest">PREMIUM++</span>
-                  <div className="text-xl font-black text-[#08261B] mt-2">Pricing on request</div>
-                  <p className="text-xs text-gray-600 mt-2">Complete advanced management, multi-branch & table QR codes for grand hotels.</p>
+                  <div className="text-xl font-black text-[#08261B] mt-2">Not available yet</div>
+                  <p className="text-xs text-gray-600 mt-2">Planned advanced operating tools. This plan is not available in the current MVP.</p>
                 </div>
                 <ul className="space-y-3 text-sm text-gray-600">
                   <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-emerald-600" /> Everything in Premium</li>
@@ -296,10 +296,10 @@ export const PlatformLanding: React.FC = () => {
                 </ul>
               </div>
               <button
-                onClick={() => setRegisterModalOpen(true)}
-                className="mt-8 w-full py-3 rounded-xl bg-[#08261B] text-white font-bold text-sm hover:bg-[#0F3D2E] transition-colors"
+                disabled
+                className="mt-8 w-full py-3 rounded-xl bg-gray-200 text-gray-500 font-bold text-sm cursor-not-allowed"
               >
-                Go Premium++
+                Coming in a future release
               </button>
             </div>
 
@@ -330,6 +330,9 @@ export const PlatformLanding: React.FC = () => {
               <input type="password" required placeholder="Password" value={loginForm.password}
                 onChange={e => setLoginForm({...loginForm, password: e.target.value})}
                 className="w-full px-4 py-3 rounded-xl border border-gray-300" />
+              <div className="text-right">
+                <a href="/reset-password" className="text-xs font-bold text-[#15803D] underline">Forgot password?</a>
+              </div>
               <div className="flex justify-end gap-3">
                 <button type="button" onClick={() => setLoginModalOpen(false)} className="px-5 py-3 rounded-xl bg-gray-100 font-bold">Cancel</button>
                 <button type="submit" className="px-6 py-3 rounded-xl bg-[#08261B] text-white font-bold">Sign In</button>
@@ -385,16 +388,8 @@ export const PlatformLanding: React.FC = () => {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-gray-700 uppercase mb-1">Subscription Tier</label>
-                  <select
-                    value={form.subscriptionTier}
-                    onChange={e => setForm({...form, subscriptionTier: e.target.value as any})}
-                    className="w-full px-4 py-3 rounded-xl border border-gray-300 text-sm focus:ring-2 focus:ring-[#15803D] focus:outline-none bg-white"
-                  >
-                    <option value="STANDARD">Standard</option>
-                    <option value="PREMIUM">Premium</option>
-                    <option value="PREMIUM++">Premium++</option>
-                  </select>
+                  <label className="block text-xs font-bold text-gray-700 uppercase mb-1">Included Plan</label>
+                  <div className="w-full px-4 py-3 rounded-xl border border-gray-300 bg-gray-50 text-sm font-semibold text-[#08261B]">Standard — Free forever</div>
                 </div>
               </div>
 

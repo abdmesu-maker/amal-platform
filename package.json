@@ -11,7 +11,8 @@
     "lint": "tsc --noEmit",
     "server": "tsx server/index.ts",
     "test": "vitest run",
-    "migrate": "tsx server/migrate.ts"
+    "migrate": "tsx server/migrate.ts",
+    "admin:create": "tsx server/create-super-admin.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

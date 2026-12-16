@@ -1,0 +1,85 @@
+name: AMAL CI
+
+on:
+  pull_request:
+    branches: [main, 'fix/**', 'feat/**']
+  push:
+    branches: [main, "fix/**", "feat/**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: amal-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Typecheck, PostgreSQL integration tests, and production build
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: amal_test
+          POSTGRES_PASSWORD: amal_test_password
+          POSTGRES_DB: amal_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U amal_test -d amal_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgres://amal_test:amal_test_password@localhost:5432/amal_test
+      DATABASE_SSL: "false"
+      APP_URL: https://amal.test
+      APP_ORIGINS: https://amal.test,http://localhost:3000,http://localhost:4173
+      TRUST_PROXY_HOPS: "0"
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: TypeScript validation
+        run: npm run lint
+
+      - name: Apply PostgreSQL migrations
+        run: npm run migrate
+
+      - name: Create isolated non-owner application role
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          DO $role$
+          BEGIN
+            IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'amal_app') THEN
+              CREATE ROLE amal_app LOGIN PASSWORD 'amal_app_test_password'
+                NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
+            END IF;
+          END
+          $role$;
+          GRANT CONNECT ON DATABASE amal_test TO amal_app;
+          GRANT USAGE ON SCHEMA public, amal_private TO amal_app;
+          GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO amal_app;
+          GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO amal_app;
+          GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA amal_private TO amal_app;
+          REVOKE ALL ON TABLE schema_migrations FROM amal_app;
+          SQL
+
+      - name: Run unit and PostgreSQL integration tests
+        run: npm test
+        env:
+          DATABASE_URL: postgres://amal_app:amal_app_test_password@localhost:5432/amal_test
+          TEST_ADMIN_DATABASE_URL: postgres://amal_test:amal_test_password@localhost:5432/amal_test
+
+      - name: Build frontend
+        run: npm run build

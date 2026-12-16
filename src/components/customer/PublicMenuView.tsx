@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
+import { CustomerOrderPanel } from './CustomerOrderPanel';
 import { Search, Phone, MessageSquare, Share2, Heart, Play, X, Check, Globe, Sparkles, MapPin, Clock, ArrowLeft } from 'lucide-react';
 
 export const PublicMenuView: React.FC = () => {
@@ -26,11 +27,14 @@ export const PublicMenuView: React.FC = () => {
   const bizCategories = categories.filter(c => c.businessId === activeBiz.id);
   const bizProducts = products.filter(p => p.businessId === activeBiz.id);
 
+  const normalizedSearch = searchQuery.trim().toLocaleLowerCase();
   const filteredProducts = bizProducts.filter(item => {
     const matchesCat = selectedCategory === 'all' || item.categoryId === selectedCategory;
-    const nameMatch = item.name.en.toLowerCase().includes(searchQuery.toLowerCase()) || 
-                      item.name.am.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesCat && nameMatch;
+    const searchableText = [
+      item.name?.en, item.name?.am, item.name?.om,
+      item.description?.en, item.description?.am, item.description?.om,
+    ].filter(Boolean).join(' ').toLocaleLowerCase();
+    return matchesCat && (!normalizedSearch || searchableText.includes(normalizedSearch));
   });
 
   const translations = {
@@ -302,6 +306,7 @@ export const PublicMenuView: React.FC = () => {
               })}
             </div>
 
+            <CustomerOrderPanel businessSlug={activeBiz.slug} products={bizProducts} language={currentLanguage} />
           </div>
         )}
 
@@ -373,7 +378,14 @@ export const PublicMenuView: React.FC = () => {
                   {selectedProduct.name[currentLanguage] || selectedProduct.name.en}
                 </h3>
                 <span className="text-lg font-extrabold text-[#15803D]">
-                  {selectedProduct.priceETB} {t.etb}
+                  {selectedProduct.promotionalPriceETB ? (
+                    <span className="flex flex-col items-end">
+                      <span className="text-xs text-gray-400 line-through">{selectedProduct.priceETB} {t.etb}</span>
+                      <span>{selectedProduct.promotionalPriceETB} {t.etb}</span>
+                    </span>
+                  ) : (
+                    <span>{selectedProduct.priceETB} {t.etb}</span>
+                  )}
                 </span>
               </div>
 
