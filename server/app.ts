@@ -427,12 +427,13 @@ export function createApp(pool: pg.Pool) {
     const slug = z.string().regex(/^[a-z0-9-]+$/).max(80).safeParse(req.params.slug);
     if (!slug.success) return res.status(404).json({ error: 'Menu unavailable' });
     const business = await req.db!.query(
-      `SELECT id,slug,name,tagline,category,status,address,city,phone,whatsapp,email,description,opening_hours,logo_url,cover_url,languages,theme
-       FROM businesses WHERE slug=$1`,
+      `SELECT b.id,b.slug,b.name,b.tagline,b.category,b.status,b.address,b.city,b.phone,b.whatsapp,b.email,b.description,b.opening_hours,b.logo_url,b.cover_url,b.languages,b.theme
+       FROM businesses b
+       JOIN subscriptions s ON s.business_id=b.id AND s.status='active' AND s.expires_at>now()
+       WHERE b.slug=$1 AND b.status='active'`,
       [slug.data],
     );
     if (!business.rows[0]) return res.status(404).json({ error: 'Menu not found' });
-    if (business.rows[0].status !== 'active') return res.status(404).json({ error: 'Menu unavailable' });
     const result = await req.db!.query(
       `SELECT c.id,c.name,c.description,c.display_order,c.is_active,
               COALESCE(json_agg(p ORDER BY p.display_order,p.created_at)
@@ -748,8 +749,14 @@ export function createApp(pool: pg.Pool) {
     );
     if (!result.rows[0]) return res.status(404).json({ error: 'Business not found' });
     await req.db!.query(
-      `UPDATE subscriptions SET status=CASE WHEN $2='active' THEN 'active' ELSE 'pending' END, updated_at=now()
-       WHERE business_id=$1 AND tier='STANDARD'`,
+      `UPDATE subscriptions
+       SET status=CASE
+         WHEN $2='suspended' THEN 'suspended'
+         WHEN $2 IN ('pending','rejected') THEN 'pending'
+         WHEN $2='active' AND status='suspended' AND expires_at>now() THEN 'active'
+         ELSE status
+       END, updated_at=now()
+       WHERE business_id=$1`,
       [id.data, parsed.data.status],
     );
     await req.db!.query(
