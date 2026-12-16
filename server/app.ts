@@ -489,8 +489,10 @@ export function createApp(pool: pg.Pool) {
 
   app.get('/api/public/businesses', async (req, res) => {
     const result = await req.db!.query(
-      `SELECT id,slug,name,tagline,category,address,city,phone,whatsapp,description,opening_hours,logo_url,cover_url,languages,theme,created_at
-       FROM businesses WHERE status='active' ORDER BY created_at DESC LIMIT 100`,
+      `SELECT b.id,b.slug,b.name,b.tagline,b.category,b.address,b.city,b.phone,b.whatsapp,b.description,b.opening_hours,b.logo_url,b.cover_url,b.languages,b.theme,b.created_at
+       FROM businesses b
+       JOIN subscriptions s ON s.business_id=b.id AND s.status='active' AND s.expires_at>now()
+       WHERE b.status='active' ORDER BY b.created_at DESC LIMIT 100`,
     );
     res.json(result.rows);
   });
