@@ -63,7 +63,9 @@ export function createOrderRouter(requireAuth: RequestHandler, requireBusinessOw
     const productIds = [...quantities.keys()];
     const products = await req.db!.query(
       `SELECT b.id AS business_id,p.id,p.name,p.price_etb,p.promotional_price_etb
-       FROM businesses b JOIN menu_products p ON p.business_id=b.id
+       FROM businesses b
+       JOIN subscriptions s ON s.business_id=b.id AND s.status='active' AND s.expires_at>now()
+       JOIN menu_products p ON p.business_id=b.id
        WHERE b.slug=$1 AND b.status='active' AND p.id=ANY($2::uuid[]) AND p.is_available=true`,
       [slug.data, productIds],
     );
