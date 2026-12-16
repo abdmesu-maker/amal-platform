@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { presignStorageObject, uploadStorageObject } from './storage';
 import type { Request, Response, NextFunction } from 'express';
 import express from 'express';
 import helmet from 'helmet';
@@ -169,6 +170,73 @@ export function createApp(pool: pg.Pool) {
       next();
     };
   }
+
+  app.put(
+    '/api/businesses/:businessId/menu-images',
+    requireAuth,
+    requireBusinessOwner(['owner', 'manager']),
+    express.raw({ type: ['image/jpeg', 'image/png', 'image/webp'], limit: '5mb' }),
+    async (req, res) => {
+      const businessId = z.string().uuid().safeParse(req.params.businessId);
+      const contentType = req.headers['content-type'] || '';
+      const extensionByType: Record<string, string> = {
+        'image/jpeg': 'jpg',
+        'image/png': 'png',
+        'image/webp': 'webp',
+      };
+      if (!businessId.success || !extensionByType[contentType]) {
+        return res.status(400).json({ error: 'Upload a JPEG, PNG, or WebP image' });
+      }
+      if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
+        return res.status(400).json({ error: 'Image file is empty or invalid' });
+      }
+      const business = await req.db!.query(
+        `SELECT b.slug FROM businesses b
+         JOIN subscriptions s ON s.business_id=b.id AND s.status='active' AND s.expires_at>now()
+         WHERE b.id=$1 AND b.status='active'`,
+        [businessId.data],
+      );
+      if (!business.rows[0]) {
+        return res.status(402).json({ error: 'An approved business with an active paid subscription is required to upload menu photos' });
+      }
+      const objectKey = `${businessId.data}_${crypto.randomUUID()}.${extensionByType[contentType]}`;
+      try {
+        await uploadStorageObject(objectKey, contentType, req.body);
+        const base = (process.env.APP_URL || 'http://localhost:3000').replace(/\/$/, '');
+        return res.status(201).json({
+          imageUrl: `${base}/api/public/menu-images/${businessId.data}/${objectKey}`,
+        });
+      } catch (error) {
+        return res.status(503).json({
+          error: error instanceof Error && error.message.startsWith('Missing required storage configuration')
+            ? 'Menu photo storage is not configured yet'
+            : 'Unable to upload menu photo. Please try again.',
+        });
+      }
+    },
+  );
+
+  app.get('/api/public/menu-images/:businessId/:objectKey', async (req, res) => {
+    const businessId = z.string().uuid().safeParse(req.params.businessId);
+    const objectKey = z.string().regex(/^[0-9a-f-]{36}_[0-9a-f-]{36}\.(jpg|png|webp)$/i).safeParse(req.params.objectKey);
+    if (!businessId.success || !objectKey.success || !objectKey.data.startsWith(`${businessId.data}_`)) {
+      return res.status(404).end();
+    }
+    const business = await req.db!.query(
+      `SELECT 1 FROM businesses b
+       JOIN subscriptions s ON s.business_id=b.id AND s.status='active' AND s.expires_at>now()
+       WHERE b.id=$1 AND b.status='active'`,
+      [businessId.data],
+    );
+    if (!business.rowCount) return res.status(404).end();
+    try {
+      const signedUrl = presignStorageObject('GET', objectKey.data, 300);
+      res.setHeader('Cache-Control', 'public, max-age=240');
+      return res.redirect(302, signedUrl);
+    } catch {
+      return res.status(503).json({ error: 'Menu photo storage is not available' });
+    }
+  });
 
   app.post('/api/auth/register', async (req, res) => {
     const schema = z.object({
@@ -434,6 +502,11 @@ export function createApp(pool: pg.Pool) {
       [slug.data],
     );
     if (!business.rows[0]) return res.status(404).json({ error: 'Menu not found' });
+    const eventType = req.query.source === 'qr' ? 'qr_scan' : 'menu_view';
+    await req.db!.query(
+      'INSERT INTO menu_analytics_events(business_id,event_type) VALUES($1,$2)',
+      [business.rows[0].id, eventType],
+    );
     const result = await req.db!.query(
       `SELECT c.id,c.name,c.description,c.display_order,c.is_active,
               COALESCE(json_agg(p ORDER BY p.display_order,p.created_at)
@@ -715,7 +788,7 @@ export function createApp(pool: pg.Pool) {
     const entitlement = await req.db!.query("SELECT 1 FROM subscriptions WHERE business_id=$1 AND status='active' AND expires_at>now()", [req.params.businessId]);
     if (!entitlement.rowCount) return res.status(402).json({ error: 'An active paid subscription is required to publish a QR menu' });
     const base = (process.env.APP_URL || 'http://localhost:3000').replace(/\/$/, '');
-    const publicUrl = `${base}/m/${business.rows[0].slug}`;
+    const publicUrl = `${base}/m/${business.rows[0].slug}?source=qr`;
     await req.db!.query(
       'INSERT INTO qr_codes(business_id,public_url,format,created_by) VALUES($1,$2,$3,$4)',
       [req.params.businessId, publicUrl, 'SVG', req.user?.id || null],
@@ -730,7 +803,7 @@ export function createApp(pool: pg.Pool) {
     const entitlement = await req.db!.query("SELECT 1 FROM subscriptions WHERE business_id=$1 AND status='active' AND expires_at>now()", [req.params.businessId]);
     if (!entitlement.rowCount) return res.status(402).json({ error: 'An active paid subscription is required to publish a QR menu' });
     const base = (process.env.APP_URL || 'http://localhost:3000').replace(/\/$/, '');
-    const publicUrl = `${base}/m/${business.rows[0].slug}`;
+    const publicUrl = `${base}/m/${business.rows[0].slug}?source=qr`;
     await req.db!.query(
       'INSERT INTO qr_codes(business_id,public_url,format,created_by) VALUES($1,$2,$3,$4)',
       [req.params.businessId, publicUrl, 'PNG', req.user?.id || null],

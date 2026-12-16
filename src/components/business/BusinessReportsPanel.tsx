@@ -5,7 +5,7 @@ type Report = {
   currency: 'ETB';
   summary: {
     totalOrders: number; completedOrders: number; pendingOrders: number;
-    cancelledOrders: number; completedSalesETB: number; averageCompletedOrderETB: number;
+    cancelledOrders: number; completedSalesETB: number; averageCompletedOrderETB: number; menuViews: number; qrScans: number;
   };
   daily: Array<{ date: string; orders: number; completedSalesETB: number }>;
   topItems: Array<{ name: string; quantitySold: number; salesETB: number }>;
@@ -45,6 +45,8 @@ export const BusinessReportsPanel: React.FC<{ businessId: string }> = ({ busines
     { label: 'Completed orders', value: report.summary.completedOrders.toLocaleString(), note: 'Orders marked completed' },
     { label: 'Completed order value', value: money(report.summary.completedSalesETB), note: 'Completed orders only' },
     { label: 'Average completed order', value: money(report.summary.averageCompletedOrderETB), note: 'Average value per completed order' },
+    { label: 'Menu views', value: report.summary.menuViews.toLocaleString(), note: 'Recorded public menu visits' },
+    { label: 'QR scans', value: report.summary.qrScans.toLocaleString(), note: 'Visits from AMAL QR codes' },
   ] : [];
 
   return (
@@ -53,7 +55,7 @@ export const BusinessReportsPanel: React.FC<{ businessId: string }> = ({ busines
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-700">Business intelligence</p>
           <h1 className="mt-1 text-3xl font-black text-[#08261B]">Reports & performance</h1>
-          <p className="mt-2 text-sm text-gray-600">Understand order activity and completed order value for your business.</p>
+          <p className="mt-2 text-sm text-gray-600">Understand menu engagement, QR visits, order activity and completed order value for your business.</p>
         </div>
         <div className="flex items-center gap-2">
           <label htmlFor="report-period" className="text-xs font-bold text-gray-500">Period</label>

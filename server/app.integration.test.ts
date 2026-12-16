@@ -135,9 +135,27 @@ describe.skipIf(!integrationEnabled)('AMAL PostgreSQL integration', () => {
 
   it('serves only the active business public menu and omits private account fields', async () => {
     const business = await setupPool.query('SELECT slug FROM businesses WHERE id=$1', [businessA]);
-    const response = await request(app).get(`/api/public/menus/${business.rows[0].slug}`);
+    const response = await request(app).get(`/api/public/menus/${business.rows[0].slug}?source=qr`);
+    const directView = await request(app).get(`/api/public/menus/${business.rows[0].slug}`);
 
     expect(response.status).toBe(200);
+    expect(directView.status).toBe(200);
+    let engagement = await setupPool.query(
+      "SELECT event_type,COUNT(*)::int AS total FROM menu_analytics_events WHERE business_id=$1 GROUP BY event_type",
+      [businessA],
+    );
+    // The HTTP middleware commits request transactions on response finish.
+    for (let attempt = 0; attempt < 20 && engagement.rows.reduce((sum, row) => sum + row.total, 0) < 2; attempt++) {
+      await new Promise(resolve => setTimeout(resolve, 10));
+      engagement = await setupPool.query(
+        "SELECT event_type,COUNT(*)::int AS total FROM menu_analytics_events WHERE business_id=$1 GROUP BY event_type",
+        [businessA],
+      );
+    }
+    expect(engagement.rows).toEqual(expect.arrayContaining([
+      expect.objectContaining({ event_type: 'qr_scan', total: 1 }),
+      expect.objectContaining({ event_type: 'menu_view', total: 1 }),
+    ]));
     expect(response.body.categories.map((category: any) => category.id)).toContain(categoryA);
     expect(response.body.categories.flatMap((category: any) => category.products).map((product: any) => product.id)).toContain(productA);
     expect(response.body.categories.map((category: any) => category.id)).not.toContain(categoryB);
